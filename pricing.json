@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "currency": "INR",
+  "outstation": {
+    "minimumBillableKm": 300,
+    "ratesPerKm": {
+      "5": 13,
+      "7": 18
+    },
+    "excludedCharges": [
+      "tolls",
+      "parking"
+    ]
+  }
+}

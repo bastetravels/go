@@ -67,44 +67,119 @@
     });
   }
 
-  // ─── Fare calculator ───
-  const kmInput = document.getElementById('kmInput');
-  const fareOut = document.getElementById('fareOut');
-  const RATE = 12;
-  const MIN_KM = 300;
+  // ─── Outstation pricing ───
   const fmt = (n) => '₹' + n.toLocaleString('en-IN');
 
-  if (kmInput && fareOut) {
-    const update = () => {
-      const km = Math.max(parseFloat(kmInput.value) || 0, MIN_KM);
-      fareOut.textContent = fmt(Math.round(km * RATE));
-      fareOut.style.transform = 'scale(1.05)';
-      setTimeout(() => { fareOut.style.transform = 'scale(1)'; }, 140);
-    };
-    kmInput.addEventListener('input', update);
-  }
-
   // ─── Quick booking form → WhatsApp ───
-  const qbForm = document.getElementById('quickBookForm');
+  const qbForm = document.querySelector('#quickBookForm');
   if (qbForm) {
+    const vehicleInput = qbForm.querySelector('#qb-vehicle');
+    const distanceInput = qbForm.querySelector('#qb-distance');
+    const fareOut = qbForm.querySelector('#qb-fare');
+    const tripTypeInput = qbForm.querySelector('#qb-type');
+    const fromInput = qbForm.querySelector('#qb-from');
+    const toInput = qbForm.querySelector('#qb-to');
+    let outstationPricing = null;
+    let pricingLoadFailed = false;
+
+    const isOutstation = () => /outstation|round\s*trip|multi-day|mumbai airport/i.test(
+      `${tripTypeInput?.value || ''} ${fromInput?.value || ''} ${toInput?.value || ''}`,
+    );
+    const getEstimate = () => {
+      if (!vehicleInput || !distanceInput || !outstationPricing || !isOutstation()) return null;
+      const distance = Number(distanceInput.value);
+      const rate = outstationPricing.ratesPerKm[vehicleInput.value];
+      if (!Number.isFinite(distance) || distance <= 0 || !rate) return null;
+      const billableKm = Math.max(distance, outstationPricing.minimumBillableKm);
+      return { distance, rate, billableKm, amount: billableKm * rate };
+    };
+    const updateFare = () => {
+      if (!fareOut) return;
+      if (!isOutstation()) {
+        fareOut.textContent = 'Local and airport fares are quoted separately.';
+        return;
+      }
+
+      if (!outstationPricing) {
+        fareOut.textContent = pricingLoadFailed
+          ? 'Fare estimate unavailable. Please ask us to confirm your quote.'
+          : 'Loading fare estimate…';
+        return;
+      }
+
+      const estimate = getEstimate();
+      if (!estimate) {
+        fareOut.textContent = 'Enter total trip distance for an estimate.';
+        return;
+      }
+
+      fareOut.textContent = `${fmt(estimate.amount)} · ${estimate.billableKm} billable km at ₹${estimate.rate}/km`;
+    };
+
+    [vehicleInput, distanceInput, tripTypeInput, fromInput, toInput].forEach((input) => {
+      input?.addEventListener('input', updateFare);
+      input?.addEventListener('change', updateFare);
+    });
+    updateFare();
+
+    fetch('/pricing.json', { cache: 'no-cache' })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Pricing configuration request failed (${response.status}).`);
+        return response.json();
+      })
+      .then((config) => {
+        const pricing = config?.outstation;
+        const rates = pricing?.ratesPerKm;
+        if (
+          !Number.isSafeInteger(pricing?.minimumBillableKm) ||
+          pricing.minimumBillableKm <= 0 ||
+          !Number.isSafeInteger(rates?.['5']) ||
+          rates['5'] <= 0 ||
+          !Number.isSafeInteger(rates?.['7']) ||
+          rates['7'] <= 0
+        ) {
+          throw new Error('Pricing configuration has invalid rates or minimum distance.');
+        }
+        outstationPricing = {
+          minimumBillableKm: pricing.minimumBillableKm,
+          ratesPerKm: { '5': rates['5'], '7': rates['7'] },
+        };
+        updateFare();
+      })
+      .catch((error) => {
+        pricingLoadFailed = true;
+        console.error('Unable to load outstation pricing configuration:', error);
+        updateFare();
+      });
+
     qbForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const name = (document.getElementById('qb-name') || {}).value || '';
-      const phone = (document.getElementById('qb-phone') || {}).value || '';
-      const from = (document.getElementById('qb-from') || {}).value || '';
-      const to = (document.getElementById('qb-to') || {}).value || '';
-      const date = (document.getElementById('qb-date') || {}).value || '';
-      const type = (document.getElementById('qb-type') || {}).value || '';
+      const value = (selector) => qbForm.querySelector(selector)?.value || '';
+      const lines = [
+        "Hi Baste Travels, I'd like to book a cab.",
+        '',
+        `Name: ${value('#qb-name')}`,
+        `Phone: ${value('#qb-phone')}`,
+        `Trip: ${value('#qb-type')}`,
+        `From: ${value('#qb-from')}`,
+        `To: ${value('#qb-to')}`,
+        `Date: ${value('#qb-date')}`,
+      ];
+      const vehicle = vehicleInput?.selectedOptions[0]?.textContent.trim();
+      if (vehicle) lines.push(`Vehicle: ${vehicle}`);
+      const estimate = getEstimate();
+      if (estimate) {
+        lines.push(
+          `Distance: ${estimate.distance} km`,
+          `Estimated outstation fare: ${fmt(estimate.amount)} (${estimate.billableKm} billable km at ₹${estimate.rate}/km)`,
+        );
+      }
+      if (isOutstation()) {
+        if (!estimate) lines.push('Fare estimate unavailable; please confirm the fare with the booking team.');
+        lines.push('Tolls and parking are excluded and charged separately as actuals.');
+      }
 
-      const msg = `Hi Baste Travels, I'd like to book a cab.%0A%0A` +
-                  `Name: ${encodeURIComponent(name)}%0A` +
-                  `Phone: ${encodeURIComponent(phone)}%0A` +
-                  `Trip: ${encodeURIComponent(type)}%0A` +
-                  `From: ${encodeURIComponent(from)}%0A` +
-                  `To: ${encodeURIComponent(to)}%0A` +
-                  `Date: ${encodeURIComponent(date)}`;
-
-      window.open(`https://wa.me/917507958364?text=${msg}`, '_blank');
+      window.open(`https://wa.me/917507958364?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
     });
   }
 
@@ -221,7 +296,7 @@
 
   const updatePayButtonLabel = () => {
     if (!razorpayPayBtn || !paymentAmountInput) return;
-    const amount = parseFloat(paymentAmountInput.value) || 3600;
+    const amount = parseFloat(paymentAmountInput.value) || 3900;
     razorpayPayBtn.textContent = `Pay ₹${amount.toLocaleString('en-IN')}`;
   };
 

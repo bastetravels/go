@@ -19,6 +19,14 @@ SITE = 'https://bastetravels.com'
 PHONE = '+917507958364'
 PHONE_TXT = '+91 75079 58364'
 BIZ = f'{SITE}/#business'
+PRICING = json.loads((ROOT / 'pricing.json').read_text(encoding='utf-8'))['outstation']
+RATE_5 = PRICING['ratesPerKm']['5']
+RATE_7 = PRICING['ratesPerKm']['7']
+MINIMUM_KM = PRICING['minimumBillableKm']
+
+
+def format_inr(amount):
+    return f'{amount:,}'
 
 
 def wa(text):
@@ -51,12 +59,15 @@ def hero(badge, h1, sub, stat_items, cta_text, wa_text, form_html):
 
 def quick_form(title, note, types, frm, to, fare_label=None, fare=None):
     opts = ''.join(f'<option>{t}</option>' for t in types)
-    fare_box = (f'<div class="fare-box"><span class="lbl">{fare_label}</span><span class="val">{fare}</span></div>'
-                if fare else '<p class="qb-note">We reply on WhatsApp with the car, driver details and full fare.</p>')
+    fare_box = '' if fare else '<p class="qb-note">We reply on WhatsApp with the car, driver details and full fare.</p>'
     return f'''  <div class="quick-book">
     <div class="quick-book-head"><h2>{title}</h2><p>{note}</p></div>
     <form id="quickBookForm">
       <div class="qb-field"><label for="qb-type">Trip type</label><select id="qb-type" required>{opts}</select></div>
+      <div class="qb-field"><label for="qb-vehicle">Vehicle category</label><select id="qb-vehicle" required><option value="5" selected>5-seater · ₹13/km</option><option value="7">7-seater · ₹18/km</option></select></div>
+      <div class="qb-field"><label for="qb-distance">Total outstation distance (km)</label><input type="number" id="qb-distance" min="1" step="1" inputmode="numeric" placeholder="Include return distance for round trips"></div>
+      <div class="fare-box"><span class="lbl">Estimated outstation fare · tolls and parking extra</span><output class="val" id="qb-fare" aria-live="polite">Enter total trip distance for an estimate.</output></div>
+      <p class="qb-note" id="qb-fare-note">300 km minimum billing applies to outstation trips. Tolls and parking are excluded and charged separately as actuals. Local and airport fares are quoted separately.</p>
       <div class="qb-field-row">
         <div class="qb-field"><label for="qb-from">From</label><input type="text" id="qb-from" value="{frm}" required></div>
         <div class="qb-field"><label for="qb-to">To</label><input type="text" id="qb-to" value="{to}" placeholder="Drop location" required></div>
@@ -67,7 +78,7 @@ def quick_form(title, note, types, frm, to, fare_label=None, fare=None):
       </div>
       <div class="qb-field"><label for="qb-name">Name</label><input type="text" id="qb-name" placeholder="Your name" autocomplete="name" required></div>
       <button type="submit" class="btn btn-primary qb-submit">💬 Get quote on WhatsApp</button>
-      {fare_box}
+{f'      {fare_box}' if fare_box else ''}
     </form>
   </div>'''
 
@@ -191,14 +202,14 @@ dict(
     slug='car-rental-pune',
     crumb='Car Rental in Pune',
     title='Car Rental in Pune with Driver | Baste Travels',
-    desc='Car rental in Pune with a verified driver: 8 hr / 12 hr local hire, airport transfers, outstation at ₹12/km and monthly rental. WhatsApp +91 75079 58364.',
+    desc='Car rental in Pune with a verified driver: 8 hr / 12 hr local hire, airport transfers, outstation at ₹13/km (5-seater) / ₹18/km (7-seater) and monthly rental. WhatsApp +91 75079 58364.',
     keyword='car rental in Pune',
     service=dict(name='Car Rental in Pune with Driver', type='Car rental with driver'),
     body=lambda: hero(
         '🚗 Chauffeur-driven · Hadapsar, Pune',
         'Car Rental in Pune <span class="hl">with a Verified Driver</span>',
         'Hire a clean, AC car with a police-verified driver for a few hours, a full day, an airport run, an outstation trip or a whole month. One call or WhatsApp and we confirm the car, driver and fare.',
-        [('8 / 12 hr', 'Local packages'), ('₹12/km', 'Outstation'), ('24×7', 'Bookings'), ('4–17', 'Seats')],
+        [('8 / 12 hr', 'Local packages'), ('₹13/km (5-seater) / ₹18/km (7-seater)', 'Outstation'), ('24×7', 'Bookings'), ('4–17', 'Seats')],
         'WhatsApp for car rental', 'Hi Baste Travels, I want to rent a car with driver in Pune',
         quick_form('Rent a car in Pune', 'Tell us the trip, we send the fare', ['Local 8 hr rental', 'Local 12 hr rental', 'Airport transfer', 'Outstation trip', 'Monthly rental'], 'Pune', '')
     ) + article('''
@@ -209,7 +220,7 @@ dict(
 <h3>Airport transfers</h3>
 <p>Pickups and drops at <a href="/pune-airport-taxi/">Pune Airport (Lohegaon)</a> and long-distance transfers to <a href="/pune-to-mumbai-airport/">Mumbai Airport T1 and T2</a>. We track your flight, so a late landing does not cost you extra.</p>
 <h3>Outstation trips</h3>
-<p>One-way and round trips from Pune to anywhere in Maharashtra at a flat <strong>₹12/km</strong> with a 300 km minimum billing, tolls extra. See <a href="/outstation-cab-service-pune/">outstation cab service</a> for fares on popular routes.</p>
+<p>One-way and round trips from Pune to anywhere in Maharashtra at a flat <strong>₹13/km (5-seater) / ₹18/km (7-seater)</strong> with a 300 km minimum billing, tolls and parking extra. See <a href="/outstation-cab-service-pune/">outstation cab service</a> for fares on popular routes.</p>
 <h3>Monthly rental</h3>
 <p>A dedicated car and driver for a month or longer for executives, families and businesses. Details on the <a href="/monthly-car-rental-pune/">monthly car rental</a> page.</p>
 <div class="highlight-box"><p><strong>Which car?</strong> Sedans seat 4, SUVs 6–7 and Tempo Travellers 12–17. Compare them on our <a href="/fleet/">fleet page</a>.</p></div>
@@ -232,13 +243,13 @@ dict(
     ]), alt=True),
     faqs=[
         ('Do you rent cars without a driver (self-drive)?', 'Every Baste Travels rental is chauffeur-driven. A verified driver comes with each car, which also covers parking, navigation and the commercial permit the car needs.'),
-        ('How much does car rental in Pune cost?', 'Outstation trips are ₹12/km with a 300 km minimum billing, tolls extra. Local 8 hr and 12 hr packages and airport transfers are quoted for your exact pickup and timing; WhatsApp us and we reply with the full fare in minutes.'),
+        ('How much does car rental in Pune cost?', 'Outstation trips are ₹13/km (5-seater) / ₹18/km (7-seater) with a 300 km minimum billing, tolls and parking extra. Local 8 hr and 12 hr packages and airport transfers are quoted for your exact pickup and timing; WhatsApp us and we reply with the full fare in minutes.'),
         ('Can I book a car for a full day inside Pune?', 'Yes. Choose an 8 hour or 12 hour local package. The car and driver stay with you for multiple stops anywhere in Pune and Pimpri-Chinchwad.'),
         ('Which areas of Pune do you cover?', 'All of Pune and PCMC. We are based in Hadapsar, so Hadapsar, Magarpatta, Kharadi, Viman Nagar and Koregaon Park get the quickest pickups. We also serve Hinjewadi, Wakad, Baner and Aundh daily.'),
         ('Can I get a GST invoice?', 'Yes. Share your company name and GSTIN when you book and we issue a GST invoice.'),
     ],
     related=[('/pune-airport-taxi/', 'Pune Airport Taxi', 'Pickups and drops at Lohegaon'), ('/monthly-car-rental-pune/', 'Monthly Car Rental', 'Dedicated car and driver'),
-             ('/outstation-cab-service-pune/', 'Outstation Cabs', '₹12/km across Maharashtra'), ('/fleet/', 'Our Fleet', 'Sedan, SUV, Tempo Traveller')],
+             ('/outstation-cab-service-pune/', 'Outstation Cabs', '₹13/km (5-seater) / ₹18/km (7-seater) across Maharashtra'), ('/fleet/', 'Our Fleet', 'Sedan, SUV, Tempo Traveller')],
     cta=('Need a car in Pune today?', 'Call or WhatsApp now. We confirm the car, driver and fare in minutes.', 'Hi Baste Travels, I need a car with driver in Pune'),
 ),
 # 2 ─────────────────────────────────────────────────────────────────
@@ -276,7 +287,7 @@ dict(
     ], 'Road distances are approximate and vary with the exact address and route.') + '''
 <div class="highlight-box"><p><strong>Fares:</strong> airport transfers are quoted for your pickup address, time and car type. WhatsApp your details and we reply with the full fare. Waiting after landing follows our <a href="/terms-and-conditions.html">terms</a>: the first 10 minutes are free.</p></div>
 <h2>Connecting onward from Pune Airport</h2>
-<p>Landing in Pune and travelling on? We drive you straight from the terminal to <a href="/pune-to-mumbai-cab.html">Mumbai</a>, <a href="/pune-to-lonavala-cab.html">Lonavala</a>, <a href="/pune-to-mahabaleshwar-cab.html">Mahabaleshwar</a> or <a href="/pune-to-shirdi-cab.html">Shirdi</a> at our standard outstation rate of ₹12/km.</p>
+<p>Landing in Pune and travelling on? We drive you straight from the terminal to <a href="/pune-to-mumbai-cab.html">Mumbai</a>, <a href="/pune-to-lonavala-cab.html">Lonavala</a>, <a href="/pune-to-mahabaleshwar-cab.html">Mahabaleshwar</a> or <a href="/pune-to-shirdi-cab.html">Shirdi</a> at our standard outstation rate of ₹13/km (5-seater) / ₹18/km (7-seater).</p>
 ''') + section('Why book with us', 'Airport runs <span class="hl">done right</span>', features([
         ('✈️', 'Flight tracking', 'A delayed landing does not cost you extra waiting.'),
         ('📲', 'Driver details in advance', 'Name, phone and car number on WhatsApp before pickup.'),
@@ -299,21 +310,21 @@ dict(
 dict(
     slug='pune-to-mumbai-airport',
     crumb='Pune to Mumbai Airport Taxi',
-    title='Pune to Mumbai Airport Taxi T1 &amp; T2 | ₹3,600 | Baste Travels',
-    desc='Pune to Mumbai Airport taxi to T1 and T2 at ₹12/km, ₹3,600 minimum fare, tolls extra. Verified drivers, 24×7 departures planned around your flight.',
+    title='Pune to Mumbai Airport Taxi T1 &amp; T2 | ₹3,900 / ₹5,400 | Baste Travels',
+    desc='Pune to Mumbai Airport taxi to T1 and T2 at ₹13/km (5-seater) / ₹18/km (7-seater), ₹3,900 / ₹5,400 minimum fare, tolls and parking extra. Verified drivers, 24×7 departures planned around your flight.',
     keyword='Pune to Mumbai airport taxi',
-    service=dict(name='Pune to Mumbai Airport Taxi', type='Airport transfer', price='3600'),
+    service=dict(name='Pune to Mumbai Airport Taxi', type='Airport transfer', price='3900'),
     body=lambda: hero(
         '✈️ Pune → Mumbai Airport (BOM)',
         'Pune to Mumbai Airport Taxi <span class="hl">T1 &amp; T2</span>',
-        'Door-to-terminal cabs from anywhere in Pune to Mumbai Airport, day or night. Flat ₹12/km with a verified driver, planned around your flight time.',
-        [('~160 km', 'Distance'), ('3–4 hr', 'Typical drive'), ('₹12', 'Per km'), ('₹3,600', 'Min fare')],
+        'Door-to-terminal cabs from anywhere in Pune to Mumbai Airport, day or night. Flat ₹13/km (5-seater) / ₹18/km (7-seater) with a verified driver, planned around your flight time.',
+        [('~160 km', 'Distance'), ('3–4 hr', 'Typical drive'), ('₹13 / ₹18', '5 / 7-seater per km'), ('₹3,900 / ₹5,400', '5 / 7-seater min fare')],
         'WhatsApp for Mumbai Airport cab', 'Hi Baste Travels, I need a Pune to Mumbai Airport taxi',
-        quick_form('Book Pune → Mumbai Airport', 'Tell us your flight time', ['One-way to Mumbai Airport', 'Pickup from Mumbai Airport to Pune'], 'Pune', 'Mumbai Airport T2', 'Minimum fare (tolls extra)', '₹3,600')
+        quick_form('Book Pune → Mumbai Airport', 'Tell us your flight time', ['One-way to Mumbai Airport', 'Pickup from Mumbai Airport to Pune'], 'Pune', 'Mumbai Airport T2', 'Minimum fare (tolls and parking extra)', '₹3,900 / ₹5,400')
     ) + article('''
 <h2>Pune to Mumbai Airport, without the stress</h2>
 <p>Mumbai's Chhatrapati Shivaji Maharaj International Airport (BOM) is roughly <strong>150–170 km</strong> from Pune depending on where you start, almost all of it on the Mumbai–Pune Expressway. International flights use Terminal 2 (T2); domestic flights use T1 or T2 depending on the airline. Tell us your airline and flight number and we drop you at the right terminal.</p>
-<div class="highlight-box"><p><strong>Fare:</strong> ₹12/km with a 300 km minimum billing, so a one-way Pune to Mumbai Airport trip is <strong>₹3,600</strong>. Expressway and city tolls are paid separately at the booth. AC, driver and fuel are included.</p></div>
+<div class="highlight-box"><p><strong>Fare:</strong> ₹13/km (5-seater) / ₹18/km (7-seater) with a 300 km minimum billing, so a one-way Pune to Mumbai Airport trip is <strong>₹3,900 / ₹5,400</strong>. Expressway and city tolls are paid separately at the booth. AC, driver and fuel are included.</p></div>
 <h2>When to leave Pune</h2>
 <p>The drive usually takes 3 to 4 hours, longer at Mumbai peak hours or in heavy monsoon rain. Add the airline's reporting time on top: about two hours for domestic and three hours for international flights. As a rule of thumb, leave Pune <strong>6 to 7 hours before an international departure</strong> and 5 to 6 hours before a domestic one. We confirm a pickup time with you when you book.</p>
 ''' + table(['Flight departs (BOM)', 'Domestic: leave Pune by', 'International: leave Pune by'], [
@@ -335,10 +346,10 @@ dict(
         ('🕐', 'Planned pickup time', 'We work back from your flight and terminal so you are not rushing.'),
         ('🌙', 'Overnight departures', 'Midnight and 3 AM pickups for early international flights are routine.'),
         ('👮', 'Verified driver', 'Police-verified, experienced on the expressway.'),
-        ('💰', 'Flat fare', '₹3,600 minimum fare, no surge at night or on holidays.'),
+        ('💰', 'Flat fare', '₹3,900 / ₹5,400 minimum fare, no surge at night or on holidays.'),
     ]), alt=True),
     faqs=[
-        ('What is the taxi fare from Pune to Mumbai Airport?', 'We charge ₹12/km with a 300 km minimum billing, so the one-way fare is ₹3,600. Tolls are extra and paid at the booth.'),
+        ('What is the taxi fare from Pune to Mumbai Airport?', 'We charge ₹13/km (5-seater) / ₹18/km (7-seater) with a 300 km minimum billing, so the one-way fare is ₹3,900 / ₹5,400. Tolls and parking are extra and paid at the booth.'),
         ('How long does Pune to Mumbai Airport take?', 'Usually 3 to 4 hours on the Mumbai–Pune Expressway. Allow more time at Mumbai peak hours and in heavy rain.'),
         ('Which terminal will you drop me at?', 'International flights use Terminal 2. Most domestic flights also use T2, but some airlines operate from T1. Share your airline and flight number and we drop you at the correct terminal.'),
         ('Do you do Mumbai Airport to Pune pickups?', 'Yes. We track your flight and pick you up at T1 or T2 for a drop anywhere in Pune.'),
@@ -477,42 +488,42 @@ dict(
 dict(
     slug='outstation-cab-service-pune',
     crumb='Outstation Cab Service',
-    title='Outstation Cab from Pune at ₹12/km | One Way &amp; Round Trip',
-    desc='Outstation cab from Pune at a flat ₹12/km: one-way and round trips to Mumbai, Shirdi, Nashik, Goa and all of Maharashtra. 300 km minimum, tolls extra.',
+    title='Outstation Cab from Pune at ₹13/km (5-seater) / ₹18/km (7-seater) | One Way &amp; Round Trip',
+    desc='Outstation cab from Pune at a flat ₹13/km (5-seater) / ₹18/km (7-seater): one-way and round trips to Mumbai, Shirdi, Nashik, Goa and all of Maharashtra. 300 km minimum, tolls and parking extra.',
     keyword='outstation cab from Pune',
-    service=dict(name='Outstation Cab Service from Pune', type='Outstation taxi', unit_price='12'),
+    service=dict(name='Outstation Cab Service from Pune', type='Outstation taxi', unit_price='13'),
     body=lambda: hero(
         '🛣️ One way · Round trip · Multi-day',
-        'Outstation Cab <span class="hl">from Pune at ₹12/km</span>',
-        'One flat rate for every route: ₹12 per kilometre with a verified driver and AC car. One-way drops, round trips and multi-day tours across Maharashtra and to neighbouring states.',
-        [('₹12', 'Per km'), ('300 km', 'Min billing'), ('₹3,600', 'Min fare'), ('24×7', 'Departures')],
+        'Outstation Cab <span class="hl">from Pune at ₹13/km (5-seater) / ₹18/km (7-seater)</span>',
+        'Choose your vehicle category for outstation trips: ₹13/km for a 5-seater or ₹18/km for a 7-seater, with a verified driver and AC car. One-way drops, round trips and multi-day tours across Maharashtra and to neighbouring states.',
+        [('₹13 / ₹18', '5 / 7-seater per km'), ('300 km', 'Min billing'), ('₹3,900 / ₹5,400', '5 / 7-seater min fare'), ('24×7', 'Departures')],
         'WhatsApp for outstation cab', 'Hi Baste Travels, I want to book an outstation cab from Pune',
-        quick_form('Book an outstation cab', 'One-way or round trip', ['One-Way Outstation', 'Round Trip', 'Multi-day tour'], 'Pune', '', 'Minimum fare (tolls extra)', '₹3,600')
+        quick_form('Book an outstation cab', 'One-way or round trip', ['One-Way Outstation', 'Round Trip', 'Multi-day tour'], 'Pune', '', 'Minimum fare (tolls and parking extra)', '₹3,900 / ₹5,400')
     ) + article('''
 <h2>How outstation pricing works</h2>
-<p>Baste Travels charges a flat <strong>₹12 per km</strong> for outstation trips, with a minimum billing of <strong>300 km</strong>. Shorter trips are billed as 300 km (₹3,600); longer trips are billed on actual distance. Tolls are paid separately at the booth. There is no surge at night, on weekends or during festivals.</p>
+<p>Baste Travels charges a flat <strong>₹13/km (5-seater) / ₹18/km (7-seater)</strong> for outstation trips, with a minimum billing of <strong>300 km</strong>. Shorter trips are billed as 300 km (₹3,900 / ₹5,400); longer trips are billed on actual distance. Tolls and parking are excluded from the fare and paid separately as actuals. There is no surge at night, on weekends or during festivals.</p>
 ''' + table(['Route', 'Distance', 'Typical drive', 'One-way fare'], [
-        ['<a href="/pune-to-mumbai-cab.html">Pune → Mumbai</a>', '150 km', '2.5–3 hr', '₹3,600'],
-        ['<a href="/pune-to-lonavala-cab.html">Pune → Lonavala</a>', '65 km', '1.5 hr', '₹3,600'],
-        ['<a href="/pune-to-mahabaleshwar-cab.html">Pune → Mahabaleshwar</a>', '120 km', '3 hr', '₹3,600'],
-        ['<a href="/pune-to-shirdi-cab.html">Pune → Shirdi</a>', '185 km', '4–4.5 hr', '₹3,600'],
-        ['<a href="/pune-to-nashik-cab.html">Pune → Nashik</a>', '210 km', '4 hr', '₹3,600'],
-        ['<a href="/pune-to-kolhapur-cab.html">Pune → Kolhapur</a>', '230 km', '4.5 hr', '₹3,600'],
-        ['<a href="/pune-to-aurangabad-cab.html">Pune → Aurangabad</a>', '240 km', '5 hr', '₹3,600'],
-        ['<a href="/pune-to-solapur-cab.html">Pune → Solapur</a>', '250 km', '5 hr', '₹3,600'],
-        ['<a href="/pune-to-goa-cab.html">Pune → Goa</a>', '440 km', '8 hr', '₹5,280'],
-        ['<a href="/pune-to-nagpur-cab.html">Pune → Nagpur</a>', '700 km', '12 hr', '₹8,400'],
-    ], 'One-way fares at ₹12/km with 300 km minimum billing. Tolls extra. Distances are approximate.') + '''
+        ['<a href="/pune-to-mumbai-cab.html">Pune → Mumbai</a>', '150 km', '2.5–3 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-lonavala-cab.html">Pune → Lonavala</a>', '65 km', '1.5 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-mahabaleshwar-cab.html">Pune → Mahabaleshwar</a>', '120 km', '3 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-shirdi-cab.html">Pune → Shirdi</a>', '185 km', '4–4.5 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-nashik-cab.html">Pune → Nashik</a>', '210 km', '4 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-kolhapur-cab.html">Pune → Kolhapur</a>', '230 km', '4.5 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-aurangabad-cab.html">Pune → Aurangabad</a>', '240 km', '5 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-solapur-cab.html">Pune → Solapur</a>', '250 km', '5 hr', '₹3,900 / ₹5,400'],
+        ['<a href="/pune-to-goa-cab.html">Pune → Goa</a>', '440 km', '8 hr', '₹5,720 / ₹7,920'],
+        ['<a href="/pune-to-nagpur-cab.html">Pune → Nagpur</a>', '700 km', '12 hr', '₹9,100 / ₹12,600'],
+    ], 'One-way fares at ₹13/km (5-seater) / ₹18/km (7-seater) with 300 km minimum billing. Tolls and parking extra. Distances are approximate.') + '''
 <p>See all <a href="/routes.html">18 routes</a>, including Mumbai and Nashik departures.</p>
 <h2>One-way, round trip or multi-day</h2>
 <h3>One-way drop</h3>
 <p>Pay for the trip you take. Ideal for airport connections, relocations and single-direction business travel.</p>
 <h3>Round trip</h3>
-<p>The same car and driver take you there and back, waiting while you work, attend a wedding or visit a temple. Billed on total kilometres at ₹12/km.</p>
+<p>The same car and driver take you there and back, waiting while you work, attend a wedding or visit a temple. Billed on total kilometres at ₹13/km (5-seater) / ₹18/km (7-seater).</p>
 <h3>Multi-day tours</h3>
 <p>Ashtavinayak, Konkan coast, hill stations or a business circuit across several cities. The driver stays with you; food and stay for the driver on overnight trips are agreed at booking.</p>
-<div class="highlight-box"><p><strong>Need a bigger car?</strong> The ₹12/km rate is for our standard sedan. SUVs and Tempo Travellers are quoted on request; see the <a href="/fleet/">fleet</a>.</p></div>
-''') + section('Included in the fare', 'What ₹12/km <span class="hl">covers</span>', features([
+<div class="highlight-box"><p><strong>Choose your vehicle:</strong> 5-seaters are ₹13/km and 7-seaters are ₹18/km for outstation trips. Larger Tempo Travellers are quoted on request; see the <a href="/fleet/">fleet</a>.</p></div>
+''') + section('Included in the fare', 'What ₹13/km (5-seater) / ₹18/km (7-seater) <span class="hl">covers</span>', features([
         ('🧑‍✈️', 'Driver', 'Verified, highway-experienced driver.'),
         ('⛽', 'Fuel', 'Fuel for the trip is included.'),
         ('❄️', 'AC', 'AC on for the whole journey, no extra charge.'),
@@ -525,11 +536,11 @@ dict(
         ('Long distance', 'Goa, Nagpur, Hyderabad', 'Multi-day trips with the same driver.'),
     ])),
     faqs=[
-        ('What is the outstation cab rate from Pune?', 'A flat ₹12 per km with a 300 km minimum billing (₹3,600). Tolls are extra.'),
+        ('What is the outstation cab rate from Pune?', 'A flat ₹13/km (5-seater) / ₹18/km (7-seater) with a 300 km minimum billing (₹3,900 / ₹5,400). Tolls and parking are extra.'),
         ('Is there a one-way cab from Pune?', 'Yes. One-way drops are billed on the one-way distance, subject to the 300 km minimum.'),
         ('Are tolls and parking included?', 'No. Tolls and parking are paid separately as actuals. Fuel, driver and AC are included.'),
         ('Do you charge extra at night or on festivals?', 'No. The rate is the same 24×7, including festivals and long weekends.'),
-        ('Which car do I get at ₹12/km?', 'Our standard sedan, usually a Swift Dzire, for up to 4 passengers. Larger vehicles are quoted on request.'),
+        ('What are the 5-seater and 7-seater outstation rates?', 'The 5-seater rate is ₹13/km and the 7-seater rate is ₹18/km. Tempo Travellers are quoted on request.'),
     ],
     related=[('/routes.html', 'All Routes', 'Fares for 18 routes'), ('/pune-to-mumbai-airport/', 'Pune to Mumbai Airport', 'T1 and T2 transfers'),
              ('/car-rental-pune/', 'Car Rental in Pune', 'Local packages'), ('/verified-cab-service-pune.html', 'Verified Cab ₹1/km', 'Safety assurance')],
@@ -563,11 +574,11 @@ dict(
     </div>
   </article>
 ''' for kind, alt, name, models, seats, bags, rate, best in [
-        ('sedan', 'Side view illustration of a sedan car', 'Sedan', 'Swift Dzire', '4', 'Boot fits 2 large suitcases', '₹12/km outstation',
+        ('sedan', 'Side view illustration of a sedan car', 'Sedan', 'Swift Dzire', '4', 'Boot fits 2 large suitcases', '₹13/km · 5-seater outstation',
          'Our most booked car. Airport runs, business trips and outstation travel for up to four people.'),
         ('sedan', 'Side view illustration of a premium sedan', 'Premium Sedan', 'Honda City · Ciaz', '4', 'Roomy boot', 'Quoted on request',
          'Executive transport, client pickups and occasions when comfort and presentation matter.'),
-        ('suv', 'Side view illustration of an SUV', 'SUV', 'Ertiga · Innova Crysta', '6–7', 'Space for family luggage', 'Quoted on request',
+        ('suv', 'Side view illustration of an SUV', 'SUV', 'Ertiga · Innova Crysta', '6–7', 'Space for family luggage', '₹18/km · 7-seater outstation',
          'Families, small groups and long trips. Innova Crysta for the most comfortable ride on long highways.'),
         ('van', 'Side view illustration of a Tempo Traveller van', 'Tempo Traveller', '12 to 17 seat', '12–17', 'Rear luggage space', 'Quoted on request',
          'Group pilgrimages, weddings, corporate offsites and college trips.'),
@@ -590,12 +601,12 @@ dict(
 <p>Not sure? Tell us how many people and bags, and where you are going. We will suggest the right vehicle. Book for <a href="/car-rental-pune/">local rental</a>, <a href="/pune-airport-taxi/">airport transfers</a>, <a href="/outstation-cab-service-pune/">outstation trips</a> or <a href="/monthly-car-rental-pune/">monthly rental</a>.</p>
 '''),
     faqs=[
-        ('Which car do I get for ₹12/km?', 'Our standard sedan, usually a Swift Dzire, for up to 4 passengers. Other vehicles are quoted on request.'),
+        ('What are the 5-seater and 7-seater outstation rates?', 'The 5-seater rate is ₹13/km and the 7-seater rate is ₹18/km. Tempo Travellers are quoted on request.'),
         ('Can I choose a specific model?', 'You can request one and we will confirm it if available. We share the exact car and registration number before your trip.'),
         ('Do you have a Tempo Traveller in Pune?', 'Yes, 12 to 17 seat Tempo Travellers for groups, with a driver. Book early for weekends and wedding season.'),
         ('Are all vehicles commercially registered?', 'Yes. Every vehicle we send is commercially permitted and insured, with its documents in the car.'),
     ],
-    related=[('/car-rental-pune/', 'Car Rental in Pune', 'Local 8 hr / 12 hr hire'), ('/outstation-cab-service-pune/', 'Outstation Cabs', '₹12/km across Maharashtra'),
+    related=[('/car-rental-pune/', 'Car Rental in Pune', 'Local 8 hr / 12 hr hire'), ('/outstation-cab-service-pune/', 'Outstation Cabs', '₹13/km (5-seater) / ₹18/km (7-seater) across Maharashtra'),
              ('/monthly-car-rental-pune/', 'Monthly Car Rental', 'Dedicated car and driver'), ('/corporate-employee-transport/', 'Corporate Transport', 'Employee pickup and drop')],
     cta=('Found the right vehicle?', 'Call or WhatsApp to check availability for your date.', 'Hi Baste Travels, I want to check vehicle availability'),
 ),
@@ -635,12 +646,13 @@ def structured_data(page, url):
     service = {"@context": "https://schema.org", "@type": "Service", "name": s['name'], "serviceType": s['type'],
                "url": url, "description": html.unescape(page['desc']), "provider": {"@id": BIZ},
                "areaServed": [{"@type": "City", "name": "Pune"}, {"@type": "State", "name": "Maharashtra"}]}
-    if s.get('price'):
-        service['offers'] = {"@type": "Offer", "price": s['price'], "priceCurrency": "INR", "url": url,
-                             "priceSpecification": {"@type": "UnitPriceSpecification", "price": "12", "priceCurrency": "INR", "unitText": "per km"}}
-    elif s.get('unit_price'):
-        service['offers'] = {"@type": "Offer", "priceCurrency": "INR", "url": url,
-                             "priceSpecification": {"@type": "UnitPriceSpecification", "price": s['unit_price'], "priceCurrency": "INR", "unitText": "per km"}}
+    if s.get('price') or s.get('unit_price'):
+        service['offers'] = [
+            {"@type": "Offer", "name": "5-seater outstation fare", "priceCurrency": "INR", "url": url,
+             "priceSpecification": {"@type": "UnitPriceSpecification", "price": str(RATE_5), "priceCurrency": "INR", "unitText": "per km"}},
+            {"@type": "Offer", "name": "7-seater outstation fare", "priceCurrency": "INR", "url": url,
+             "priceSpecification": {"@type": "UnitPriceSpecification", "price": str(RATE_7), "priceCurrency": "INR", "unitText": "per km"}}
+        ]
     if s.get('catalog'):
         service['hasOfferCatalog'] = {"@type": "OfferCatalog", "name": "Vehicles", "itemListElement": [
             {"@type": "Offer", "itemOffered": {"@type": "Service", "name": n}} for n in
@@ -648,6 +660,34 @@ def structured_data(page, url):
     faq = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in page['faqs']]}
     return [crumbs, service, faq]
+
+
+def synchronize_static_pricing():
+    replacements = (
+        (re.compile(r'₹13(?!\d)'), f'₹{RATE_5}'),
+        (re.compile(r'₹18(?!\d)'), f'₹{RATE_7}'),
+        (re.compile(r'₹3,900(?!\d)'), f'₹{format_inr(RATE_5 * MINIMUM_KM)}'),
+        (re.compile(r'₹5,400(?!\d)'), f'₹{format_inr(RATE_7 * MINIMUM_KM)}'),
+        (re.compile(r'300 km', re.IGNORECASE), f'{MINIMUM_KM} km'),
+        (re.compile(r'(?<=\|\| )3900\b'), str(RATE_5 * MINIMUM_KM)),
+        (re.compile(r'(?<=value=")3900(?=")'), str(RATE_5 * MINIMUM_KM)),
+    )
+    schema_prices = (
+        (re.compile(r'("price"\s*:\s*")13(")'), rf'\g<1>{RATE_5}\g<2>'),
+        (re.compile(r'("price"\s*:\s*")18(")'), rf'\g<1>{RATE_7}\g<2>'),
+    )
+
+    paths = [path for path in ROOT.rglob('*.html') if 'node_modules' not in path.parts]
+    paths.append(ROOT / 'assets/js/main.js')
+    for path in paths:
+        original = path.read_text(encoding='utf-8')
+        rendered = original
+        for pattern, value in replacements:
+            rendered = pattern.sub(value, rendered)
+        for pattern, value in schema_prices:
+            rendered = pattern.sub(value, rendered)
+        if rendered != original:
+            path.write_text(rendered, encoding='utf-8')
 
 
 def build():
@@ -661,6 +701,7 @@ def build():
         dest.parent.mkdir(exist_ok=True)
         dest.write_text(out, encoding='utf-8')
         print(f"built /{page['slug']}/  ({page['keyword']})")
+    synchronize_static_pricing()
 
 
 if __name__ == '__main__':

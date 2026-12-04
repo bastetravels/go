@@ -1,5 +1,5 @@
 /* Baste Travels Service Worker — v2026.2 */
-const CACHE = 'baste-travels-v2026-12';
+const CACHE = 'baste-travels-v2026-pricing-config';
 const STATIC = [
   '/',
   '/index.html',
@@ -13,6 +13,7 @@ const STATIC = [
   '/offline.html',
   '/assets/css/style.css',
   '/assets/js/main.js',
+  '/pricing.json',
   '/manifest.json',
   '/assets/img/android-chrome-192x192.png',
   '/assets/img/logo-wordmark.png'

@@ -39,7 +39,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="Baste Travels">
 <link rel="stylesheet" href="/assets/css/style.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TaxiService","name":"Baste Travels","alternateName":"Baste Travels Pune","description":"Premium outstation cab service across Maharashtra at ₹12/km flat rate.","image":"https://bastetravels.com/assets/img/android-chrome-512x512.png","logo":"https://bastetravels.com/assets/img/android-chrome-512x512.png","url":"https://bastetravels.com/","telephone":"+917507958364","email":"bastetravels@gmail.com","priceRange":"₹₹","address":{"@type":"PostalAddress","streetAddress":"Hadapsar","addressLocality":"Pune","addressRegion":"Maharashtra","postalCode":"411028","addressCountry":"IN"},"geo":{"@type":"GeoCoordinates","latitude":18.5089,"longitude":73.926},"areaServed":[{"@type":"State","name":"Maharashtra"},{"@type":"City","name":"Pune"},{"@type":"City","name":"Mumbai"},{"@type":"City","name":"Nashik"},{"@type":"City","name":"Shirdi"},{"@type":"City","name":"Aurangabad"},{"@type":"City","name":"Kolhapur"},{"@type":"City","name":"Nagpur"}],"openingHoursSpecification":{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"00:00","closes":"23:59"},"sameAs":["https://share.google/UVMmdU3YwDF86DOuV"],"@id":"https://bastetravels.com/#business"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TaxiService","name":"Baste Travels","alternateName":"Baste Travels Pune","description":"Premium outstation cab service across Maharashtra at ₹13/km (5-seater) / ₹18/km (7-seater) flat rate.","image":"https://bastetravels.com/assets/img/android-chrome-512x512.png","logo":"https://bastetravels.com/assets/img/android-chrome-512x512.png","url":"https://bastetravels.com/","telephone":"+917507958364","email":"bastetravels@gmail.com","priceRange":"₹₹","address":{"@type":"PostalAddress","streetAddress":"Hadapsar","addressLocality":"Pune","addressRegion":"Maharashtra","postalCode":"411028","addressCountry":"IN"},"geo":{"@type":"GeoCoordinates","latitude":18.5089,"longitude":73.926},"areaServed":[{"@type":"State","name":"Maharashtra"},{"@type":"City","name":"Pune"},{"@type":"City","name":"Mumbai"},{"@type":"City","name":"Nashik"},{"@type":"City","name":"Shirdi"},{"@type":"City","name":"Aurangabad"},{"@type":"City","name":"Kolhapur"},{"@type":"City","name":"Nagpur"}],"openingHoursSpecification":{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"00:00","closes":"23:59"},"sameAs":["https://share.google/UVMmdU3YwDF86DOuV"],"@id":"https://bastetravels.com/#business"}</script>
 
 
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://bastetravels.com/"},{"@type":"ListItem","position":2,"name":"Services","item":"https://bastetravels.com/services.html"},{"@type":"ListItem","position":3,"name":"Pune Airport Taxi","item":"https://bastetravels.com/pune-airport-taxi/"}]}</script>
@@ -49,7 +49,7 @@
 <body>
 <a href="#main" class="skip-link">Skip to content</a>
 <div class="topbar"><div class="container">
-  <div class="tb-left"><span><span class="pulse-dot"></span>24×7 outstation cab across Maharashtra · ₹12/km flat</span></div>
+  <div class="tb-left"><span><span class="pulse-dot"></span>24×7 outstation cab across Maharashtra · ₹13/km (5-seater) / ₹18/km (7-seater) flat</span></div>
   <div class="tb-right">
     <a href="tel:+917507958364">📞 +91 75079 58364</a>
     <a href="mailto:bastetravels@gmail.com">✉ bastetravels@gmail.com</a>
@@ -99,6 +99,10 @@
     <div class="quick-book-head"><h2>Book an airport transfer</h2><p>Pickup or drop at Pune Airport</p></div>
     <form id="quickBookForm">
       <div class="qb-field"><label for="qb-type">Trip type</label><select id="qb-type" required><option>Drop to Pune Airport</option><option>Pickup from Pune Airport</option></select></div>
+      <div class="qb-field"><label for="qb-vehicle">Vehicle category</label><select id="qb-vehicle" required><option value="5" selected>5-seater · ₹13/km</option><option value="7">7-seater · ₹18/km</option></select></div>
+      <div class="qb-field"><label for="qb-distance">Total outstation distance (km)</label><input type="number" id="qb-distance" min="1" step="1" inputmode="numeric" placeholder="Include return distance for round trips"></div>
+      <div class="fare-box"><span class="lbl">Estimated outstation fare · tolls and parking extra</span><output class="val" id="qb-fare" aria-live="polite">Enter total trip distance for an estimate.</output></div>
+      <p class="qb-note" id="qb-fare-note">300 km minimum billing applies to outstation trips. Tolls and parking are excluded and charged separately as actuals. Local and airport fares are quoted separately.</p>
       <div class="qb-field-row">
         <div class="qb-field"><label for="qb-from">From</label><input type="text" id="qb-from" value="" required></div>
         <div class="qb-field"><label for="qb-to">To</label><input type="text" id="qb-to" value="Pune Airport (PNQ)" placeholder="Drop location" required></div>
@@ -123,7 +127,7 @@
 <div class="lp-table-wrap"><table class="lp-table"><caption>Road distances are approximate and vary with the exact address and route.</caption><thead><tr><th scope="col">Pickup area</th><th scope="col">Approx. distance</th><th scope="col">Notes</th></tr></thead><tbody><tr><td>Viman Nagar</td><td>4 km</td><td>Closest residential area to the terminal</td></tr><tr><td>Kharadi (EON IT Park, WTC)</td><td>8 km</td><td>Via Nagar Road</td></tr><tr><td>Koregaon Park / Kalyani Nagar</td><td>9 km</td><td>Popular hotel area</td></tr><tr><td>Magarpatta City</td><td>11 km</td><td>Via Mundhwa</td></tr><tr><td>Hadapsar</td><td>13 km</td><td>Our base</td></tr><tr><td>Pune Station / Camp</td><td>10 km</td><td></td></tr><tr><td>Baner / Aundh</td><td>20 km</td><td>Allow extra time at peak hours</td></tr><tr><td>Hinjewadi</td><td>30 km</td><td>Allow extra time at peak hours</td></tr></tbody></table></div>
 <div class="highlight-box"><p><strong>Fares:</strong> airport transfers are quoted for your pickup address, time and car type. WhatsApp your details and we reply with the full fare. Waiting after landing follows our <a href="/terms-and-conditions.html">terms</a>: the first 10 minutes are free.</p></div>
 <h2>Connecting onward from Pune Airport</h2>
-<p>Landing in Pune and travelling on? We drive you straight from the terminal to <a href="/pune-to-mumbai-cab.html">Mumbai</a>, <a href="/pune-to-lonavala-cab.html">Lonavala</a>, <a href="/pune-to-mahabaleshwar-cab.html">Mahabaleshwar</a> or <a href="/pune-to-shirdi-cab.html">Shirdi</a> at our standard outstation rate of ₹12/km.</p>
+<p>Landing in Pune and travelling on? We drive you straight from the terminal to <a href="/pune-to-mumbai-cab.html">Mumbai</a>, <a href="/pune-to-lonavala-cab.html">Lonavala</a>, <a href="/pune-to-mahabaleshwar-cab.html">Mahabaleshwar</a> or <a href="/pune-to-shirdi-cab.html">Shirdi</a> at our standard outstation rate of ₹13/km (5-seater) / ₹18/km (7-seater).</p>
 </div></div></section><section class="alt"><div class="container">
   <div class="section-head"><div class="section-tag">Why book with us</div><h2>Airport runs <span class="hl">done right</span></h2></div>
   <div class="features-grid"><div class="feature-card"><div class="feature-icon" style="background:var(--primary-soft);color:var(--primary)" aria-hidden="true">✈️</div><h3>Flight tracking</h3><p>A delayed landing does not cost you extra waiting.</p></div><div class="feature-card"><div class="feature-icon" style="background:var(--green-soft);color:var(--green)" aria-hidden="true">📲</div><h3>Driver details in advance</h3><p>Name, phone and car number on WhatsApp before pickup.</p></div><div class="feature-card"><div class="feature-icon" style="background:var(--orange-soft);color:var(--orange)" aria-hidden="true">🌙</div><h3>Night and early flights</h3><p>2 AM arrivals and 4 AM departures are routine for us.</p></div><div class="feature-card"><div class="feature-icon" style="background:#ede9fe;color:#6d28d9" aria-hidden="true">🧳</div><h3>Room for luggage</h3><p>Choose an SUV or Tempo Traveller for families and groups.</p></div></div>
@@ -151,7 +155,7 @@
       <div class="foot-brand">
         <img src="/assets/img/logo-wordmark-white.png" alt="Baste Travels" width="603" height="86" class="logo-wordmark" loading="lazy">
       </div>
-      <p>Premium outstation cab service across Maharashtra. Police-verified drivers, transparent flat ₹12/km pricing, 24×7 availability. Serving Pune, Mumbai, Nashik, Shirdi, Aurangabad, Kolhapur, Nagpur and all cities.</p>
+      <p>Premium outstation cab service across Maharashtra. Police-verified drivers, transparent flat ₹13/km (5-seater) / ₹18/km (7-seater) pricing, 24×7 availability. Serving Pune, Mumbai, Nashik, Shirdi, Aurangabad, Kolhapur, Nagpur and all cities.</p>
       <div class="foot-contact-row">
         <a href="tel:+917507958364">📞 +91 75079 58364</a>
         <a href="mailto:bastetravels@gmail.com">✉ bastetravels@gmail.com</a>
