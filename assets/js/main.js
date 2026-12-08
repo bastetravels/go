@@ -95,6 +95,8 @@
     };
     const updateFare = () => {
       if (!fareOut) return;
+      // Guidance text renders small; only a real fare renders large (see .fare-box .val.msg).
+      fareOut.classList.toggle('msg', !getEstimate());
       if (!isOutstation()) {
         fareOut.textContent = 'Local and airport fares are quoted separately.';
         return;

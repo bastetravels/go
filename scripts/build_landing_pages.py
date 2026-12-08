@@ -49,8 +49,8 @@ def hero(badge, h1, sub, stat_items, cta_text, wa_text, form_html):
     <p class="sub">{sub}</p>
     {stats(stat_items)}
     <div class="hero-cta">
-      <a href="tel:{PHONE}" class="btn btn-primary btn-lg">📞 Call {PHONE_TXT}</a>
-      <a href="{wa(wa_text)}" target="_blank" rel="noopener" class="btn btn-green btn-lg">💬 {cta_text}</a>
+      <a href="tel:{PHONE}" class="btn btn-primary btn-lg"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#phone"/></svg> Call {PHONE_TXT}</a>
+      <a href="{wa(wa_text)}" target="_blank" rel="noopener" class="btn btn-green btn-lg"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#whatsapp"/></svg> {cta_text}</a>
     </div>
   </div>
 {form_html}
@@ -77,7 +77,7 @@ def quick_form(title, note, types, frm, to, fare_label=None, fare=None):
         <div class="qb-field"><label for="qb-phone">Phone</label><input type="tel" id="qb-phone" placeholder="10-digit mobile" autocomplete="tel" required></div>
       </div>
       <div class="qb-field"><label for="qb-name">Name</label><input type="text" id="qb-name" placeholder="Your name" autocomplete="name" required></div>
-      <button type="submit" class="btn btn-primary qb-submit">💬 Get quote on WhatsApp</button>
+      <button type="submit" class="btn btn-primary qb-submit"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#whatsapp"/></svg> Get quote on WhatsApp</button>
 {f'      {fare_box}' if fare_box else ''}
     </form>
   </div>'''
@@ -112,7 +112,7 @@ def wa_form(form_name, title, note, fields, button):
     <div class="quick-book-head"><h2>{title}</h2><p>{note}</p></div>
     <form data-wa-form="{form_name}">
       {"".join(rows)}
-      <button type="submit" class="btn btn-green qb-submit">💬 {button}</button>
+      <button type="submit" class="btn btn-green qb-submit"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#whatsapp"/></svg> {button}</button>
       <p class="qb-note">Opens WhatsApp with your details filled in. Prefer email? Write to <a href="mailto:info@bastetravels.com">info@bastetravels.com</a></p>
     </form>
   </div>'''
@@ -172,10 +172,10 @@ def cta(h2, p, wa_text):
   <h2>{h2}</h2>
   <p>{p}</p>
   <div class="cta-btn-row">
-    <a href="tel:{PHONE}" class="btn btn-white btn-lg">📞 Call {PHONE_TXT}</a>
-    <a href="{wa(wa_text)}" target="_blank" rel="noopener" class="btn btn-green btn-lg">💬 WhatsApp us</a>
+    <a href="tel:{PHONE}" class="btn btn-white btn-lg"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#phone"/></svg> Call {PHONE_TXT}</a>
+    <a href="{wa(wa_text)}" target="_blank" rel="noopener" class="btn btn-green btn-lg"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#whatsapp"/></svg> WhatsApp us</a>
   </div>
-  <div class="cta-contact"><a href="mailto:bastetravels@gmail.com">✉ bastetravels@gmail.com</a><a href="/pay.html">💳 Pay online</a></div>
+  <div class="cta-contact"><a href="mailto:bastetravels@gmail.com"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#mail"/></svg> bastetravels@gmail.com</a><a href="/pay.html"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#card"/></svg> Pay online</a></div>
 </div></div></section>'''
 
 
@@ -206,7 +206,7 @@ dict(
     keyword='car rental in Pune',
     service=dict(name='Car Rental in Pune with Driver', type='Car rental with driver'),
     body=lambda: hero(
-        '🚗 Chauffeur-driven · Hadapsar, Pune',
+        '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#car"/></svg> Chauffeur-driven · Hadapsar, Pune',
         'Car Rental in Pune <span class="hl">with a Verified Driver</span>',
         'Hire a clean, AC car with a police-verified driver for a few hours, a full day, an airport run, an outstation trip or a whole month. One call or WhatsApp and we confirm the car, driver and fare.',
         [('8 / 12 hr', 'Local packages'), ('₹13/km (5-seater) / ₹18/km (7-seater)', 'Outstation'), ('24×7', 'Bookings'), ('4–17', 'Seats')],
@@ -227,14 +227,14 @@ dict(
 ''') + section('Pickup areas', 'Where we pick up <span class="hl">most often</span>', zones(AREAS_EAST), alt=True,
               intro='We serve all of Pune and Pimpri-Chinchwad. These are the areas closest to our Hadapsar base or where we run regular trips.')
     + section('Why Baste Travels', 'What every rental <span class="hl">includes</span>', features([
-        ('👮', 'Verified driver', 'Police-verified drivers with a commercial licence and medical fitness certificate.'),
-        ('📄', 'Legal paperwork', 'Commercial permit, insurance and the other documents a commercial cab must carry, in the car.'),
-        ('❄️', 'Clean AC car', 'Cars are cleaned before each trip. AC is included in the fare.'),
-        ('🚫', 'No alcohol, no smoking', 'Strict code for every driver, on every trip.'),
-        ('📍', 'Live location', 'Share the trip with family on request.'),
-        ('🧾', 'Clear quote', 'Fare, inclusions and extra-hour or extra-km rates are confirmed before you travel.'),
-        ('🕐', '24×7 bookings', 'Early-morning flights and late-night returns are routine for us.'),
-        ('💳', 'Easy payment', 'UPI, cash, or pay online. GST invoices for companies.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#badge"/></svg>', 'Verified driver', 'Police-verified drivers with a commercial licence and medical fitness certificate.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#file"/></svg>', 'Legal paperwork', 'Commercial permit, insurance and the other documents a commercial cab must carry, in the car.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#snow"/></svg>', 'Clean AC car', 'Cars are cleaned before each trip. AC is included in the fare.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#ban"/></svg>', 'No alcohol, no smoking', 'Strict code for every driver, on every trip.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#pin"/></svg>', 'Live location', 'Share the trip with family on request.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#receipt"/></svg>', 'Clear quote', 'Fare, inclusions and extra-hour or extra-km rates are confirmed before you travel.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#clock"/></svg>', '24×7 bookings', 'Early-morning flights and late-night returns are routine for us.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#card"/></svg>', 'Easy payment', 'UPI, cash, or pay online. GST invoices for companies.'),
     ]))
     + section('How to book', 'Book in <span class="hl">three steps</span>', steps([
         ('Send your trip', f'Call or WhatsApp {PHONE_TXT} with pickup, time, and where you need to go.'),
@@ -261,7 +261,7 @@ dict(
     keyword='Pune airport taxi',
     service=dict(name='Pune Airport Taxi', type='Airport transfer'),
     body=lambda: hero(
-        '✈️ Pune International Airport · PNQ',
+        '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#plane"/></svg> Pune International Airport · PNQ',
         'Pune Airport Taxi <span class="hl">Pickup &amp; Drop, 24×7</span>',
         'Reliable cabs to and from Pune Airport at Lohegaon for early flights, late arrivals and everything in between. We track your flight and your driver is there when you land.',
         [('24×7', 'Every flight'), ('Tracked', 'Flight status'), ('~13 km', 'From Hadapsar'), ('4–17', 'Seats')],
@@ -289,10 +289,10 @@ dict(
 <h2>Connecting onward from Pune Airport</h2>
 <p>Landing in Pune and travelling on? We drive you straight from the terminal to <a href="/pune-to-mumbai-cab.html">Mumbai</a>, <a href="/pune-to-lonavala-cab.html">Lonavala</a>, <a href="/pune-to-mahabaleshwar-cab.html">Mahabaleshwar</a> or <a href="/pune-to-shirdi-cab.html">Shirdi</a> at our standard outstation rate of ₹13/km (5-seater) / ₹18/km (7-seater).</p>
 ''') + section('Why book with us', 'Airport runs <span class="hl">done right</span>', features([
-        ('✈️', 'Flight tracking', 'A delayed landing does not cost you extra waiting.'),
-        ('📲', 'Driver details in advance', 'Name, phone and car number on WhatsApp before pickup.'),
-        ('🌙', 'Night and early flights', '2 AM arrivals and 4 AM departures are routine for us.'),
-        ('🧳', 'Room for luggage', 'Choose an SUV or Tempo Traveller for families and groups.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#plane"/></svg>', 'Flight tracking', 'A delayed landing does not cost you extra waiting.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#mobile"/></svg>', 'Driver details in advance', 'Name, phone and car number on WhatsApp before pickup.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#moon"/></svg>', 'Night and early flights', '2 AM arrivals and 4 AM departures are routine for us.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#luggage"/></svg>', 'Room for luggage', 'Choose an SUV or Tempo Traveller for families and groups.'),
     ]), alt=True)
     + section('Pickup areas', 'Airport pickups <span class="hl">across Pune</span>', zones(AREAS_EAST)),
     faqs=[
@@ -315,7 +315,7 @@ dict(
     keyword='Pune to Mumbai airport taxi',
     service=dict(name='Pune to Mumbai Airport Taxi', type='Airport transfer', price='3900'),
     body=lambda: hero(
-        '✈️ Pune → Mumbai Airport (BOM)',
+        '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#plane"/></svg> Pune → Mumbai Airport (BOM)',
         'Pune to Mumbai Airport Taxi <span class="hl">T1 &amp; T2</span>',
         'Door-to-terminal cabs from anywhere in Pune to Mumbai Airport, day or night. Flat ₹13/km (5-seater) / ₹18/km (7-seater) with a verified driver, planned around your flight time.',
         [('~160 km', 'Distance'), ('3–4 hr', 'Typical drive'), ('₹13 / ₹18', '5 / 7-seater per km'), ('₹3,900 / ₹5,400', '5 / 7-seater min fare')],
@@ -343,10 +343,10 @@ dict(
 <li>Also going to Mumbai city? See our <a href="/pune-to-mumbai-cab.html">Pune to Mumbai cab</a> page.</li>
 </ul>
 ''') + section('Why travellers choose us', 'Built for <span class="hl">flight days</span>', features([
-        ('🕐', 'Planned pickup time', 'We work back from your flight and terminal so you are not rushing.'),
-        ('🌙', 'Overnight departures', 'Midnight and 3 AM pickups for early international flights are routine.'),
-        ('👮', 'Verified driver', 'Police-verified, experienced on the expressway.'),
-        ('💰', 'Flat fare', '₹3,900 / ₹5,400 minimum fare, no surge at night or on holidays.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#clock"/></svg>', 'Planned pickup time', 'We work back from your flight and terminal so you are not rushing.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#moon"/></svg>', 'Overnight departures', 'Midnight and 3 AM pickups for early international flights are routine.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#badge"/></svg>', 'Verified driver', 'Police-verified, experienced on the expressway.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#rupee"/></svg>', 'Flat fare', '₹3,900 / ₹5,400 minimum fare, no surge at night or on holidays.'),
     ]), alt=True),
     faqs=[
         ('What is the taxi fare from Pune to Mumbai Airport?', 'We charge ₹13/km (5-seater) / ₹18/km (7-seater) with a 300 km minimum billing, so the one-way fare is ₹3,900 / ₹5,400. Tolls and parking are extra and paid at the booth.'),
@@ -368,7 +368,7 @@ dict(
     keyword='employee transportation services in Pune',
     service=dict(name='Corporate Employee Transportation in Pune', type='Employee transportation'),
     body=lambda: hero(
-        '🏢 For HR, admin and facility teams',
+        '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#office"/></svg> For HR, admin and facility teams',
         'Employee Transportation <span class="hl">in Pune</span>',
         'Shift-based pickup and drop for your teams, executive and guest transfers, and event transport. Verified drivers, night-shift safety measures and monthly GST billing from a Hadapsar-based operator.',
         [('Monthly', 'Contracts'), ('GST', 'Invoicing'), ('24×7', 'Shift cover'), ('4–17', 'Seats per vehicle')],
@@ -410,10 +410,10 @@ dict(
         ('Go live', 'Monthly billing with GST, one contact for changes.'),
     ]))
     + section('Why companies choose us', 'Fewer escalations, <span class="hl">simpler admin</span>', features([
-        ('👮', 'Verified drivers', 'Police verification, commercial licence, medical fitness.'),
-        ('🌙', 'Night-shift support', 'Routing and drop confirmation built around your safety policy.'),
-        ('🧾', 'GST invoicing', 'One monthly invoice with trip details.'),
-        ('📞', 'Single contact', 'Direct line to the operator, not a call centre.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#badge"/></svg>', 'Verified drivers', 'Police verification, commercial licence, medical fitness.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#moon"/></svg>', 'Night-shift support', 'Routing and drop confirmation built around your safety policy.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#receipt"/></svg>', 'GST invoicing', 'One monthly invoice with trip details.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#phone"/></svg>', 'Single contact', 'Direct line to the operator, not a call centre.'),
     ]), alt=True),
     faqs=[
         ('What does employee transportation in Pune cost?', 'It depends on headcount, number of shifts, distances and vehicle type. Send your requirements through the form or WhatsApp and we prepare a monthly quote.'),
@@ -435,7 +435,7 @@ dict(
     keyword='monthly car rental in Pune',
     service=dict(name='Monthly Car Rental in Pune with Driver', type='Monthly car rental with driver'),
     body=lambda: hero(
-        '📅 Dedicated car + driver',
+        '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#calendar"/></svg> Dedicated car + driver',
         'Monthly Car Rental <span class="hl">in Pune with Driver</span>',
         'A dedicated car and verified driver for a month or longer. For executives, families, visiting NRIs and businesses who want a car on call without buying one.',
         [('1 month+', 'Minimum'), ('Same', 'Driver daily'), ('GST', 'Invoice'), ('4–17', 'Seats')],
@@ -463,10 +463,10 @@ dict(
 <h3>Choosing the car</h3>
 <p>Most monthly clients choose a sedan such as the Swift Dzire. Families and executives often prefer an SUV (Ertiga or Innova Crysta) or a premium sedan (Honda City or Ciaz). Compare them on the <a href="/fleet/">fleet page</a>.</p>
 ''') + section('What is included', 'Everything handled <span class="hl">for you</span>', features([
-        ('🧑‍✈️', 'Regular driver', 'The same verified driver on most days, with a trained replacement on leave days.'),
-        ('🔧', 'Maintenance', 'Servicing and repairs are our job. A replacement car is arranged if needed.'),
-        ('📄', 'Commercial papers', 'Permit, insurance and fitness documents kept current.'),
-        ('🧾', 'One monthly bill', 'GST invoice with a log of extra hours or kilometres.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#badge"/></svg>‍<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#plane"/></svg>', 'Regular driver', 'The same verified driver on most days, with a trained replacement on leave days.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#wrench"/></svg>', 'Maintenance', 'Servicing and repairs are our job. A replacement car is arranged if needed.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#file"/></svg>', 'Commercial papers', 'Permit, insurance and fitness documents kept current.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#receipt"/></svg>', 'One monthly bill', 'GST invoice with a log of extra hours or kilometres.'),
     ]), alt=True)
     + section('How to start', 'Three steps to <span class="hl">your monthly car</span>', steps([
         ('Tell us your usage', 'Days, hours, typical routes and preferred car.'),
@@ -493,7 +493,7 @@ dict(
     keyword='outstation cab from Pune',
     service=dict(name='Outstation Cab Service from Pune', type='Outstation taxi', unit_price='13'),
     body=lambda: hero(
-        '🛣️ One way · Round trip · Multi-day',
+        '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#road"/></svg> One way · Round trip · Multi-day',
         'Outstation Cab <span class="hl">from Pune at ₹13/km (5-seater) / ₹18/km (7-seater)</span>',
         'Choose your vehicle category for outstation trips: ₹13/km for a 5-seater or ₹18/km for a 7-seater, with a verified driver and AC car. One-way drops, round trips and multi-day tours across Maharashtra and to neighbouring states.',
         [('₹13 / ₹18', '5 / 7-seater per km'), ('300 km', 'Min billing'), ('₹3,900 / ₹5,400', '5 / 7-seater min fare'), ('24×7', 'Departures')],
@@ -524,10 +524,10 @@ dict(
 <p>Ashtavinayak, Konkan coast, hill stations or a business circuit across several cities. The driver stays with you; food and stay for the driver on overnight trips are agreed at booking.</p>
 <div class="highlight-box"><p><strong>Choose your vehicle:</strong> 5-seaters are ₹13/km and 7-seaters are ₹18/km for outstation trips. Larger Tempo Travellers are quoted on request; see the <a href="/fleet/">fleet</a>.</p></div>
 ''') + section('Included in the fare', 'What ₹13/km (5-seater) / ₹18/km (7-seater) <span class="hl">covers</span>', features([
-        ('🧑‍✈️', 'Driver', 'Verified, highway-experienced driver.'),
-        ('⛽', 'Fuel', 'Fuel for the trip is included.'),
-        ('❄️', 'AC', 'AC on for the whole journey, no extra charge.'),
-        ('🛡️', 'Insurance &amp; permit', 'Commercial permit and insurance in place.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#badge"/></svg>‍<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#plane"/></svg>', 'Driver', 'Verified, highway-experienced driver.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#fuel"/></svg>', 'Fuel', 'Fuel for the trip is included.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#snow"/></svg>', 'AC', 'AC on for the whole journey, no extra charge.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#shield"/></svg>', 'Insurance &amp; permit', 'Commercial permit and insurance in place.'),
     ]), alt=True)
     + section('Popular from Pune', 'Where Pune <span class="hl">travels</span>', zones([
         ('Pilgrimage', 'Shirdi, Ashtavinayak, Pandharpur', 'Temple trips with early starts and same-day returns.'),
@@ -558,8 +558,8 @@ dict(
   <h1>Our <span class="hl">Fleet</span></h1>
   <p class="meta">Every vehicle comes with a verified driver, AC and commercial papers. Pick the size that fits your group and luggage.</p>
   <div class="hero-cta" style="justify-content:center;margin-top:20px">
-    <a href="tel:{PHONE}" class="btn btn-primary btn-lg">📞 Call {PHONE_TXT}</a>
-    <a href="{wa('Hi Baste Travels, I want to check vehicle availability')}" target="_blank" rel="noopener" class="btn btn-green btn-lg">💬 Check availability</a>
+    <a href="tel:{PHONE}" class="btn btn-primary btn-lg"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#phone"/></svg> Call {PHONE_TXT}</a>
+    <a href="{wa('Hi Baste Travels, I want to check vehicle availability')}" target="_blank" rel="noopener" class="btn btn-green btn-lg"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#whatsapp"/></svg> Check availability</a>
   </div>
 </div></section>
 <section><div class="container"><div class="lp-fleet">
@@ -570,7 +570,7 @@ dict(
       <p class="lp-vehicle-models">{models}</p>
       <ul class="lp-specs"><li><strong>{seats}</strong> passengers</li><li><strong>{bags}</strong></li><li><strong>{rate}</strong></li></ul>
       <p>{best}</p>
-      <a href="{wa(f'Hi Baste Travels, I want to book a {name}')}" target="_blank" rel="noopener" class="btn btn-green btn-sm">💬 Enquire for {name}</a>
+      <a href="{wa(f'Hi Baste Travels, I want to book a {name}')}" target="_blank" rel="noopener" class="btn btn-green btn-sm"><svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#whatsapp"/></svg> Enquire for {name}</a>
     </div>
   </article>
 ''' for kind, alt, name, models, seats, bags, rate, best in [
@@ -585,10 +585,10 @@ dict(
     ]) + '''</div>
 <p class="lp-fleet-note">Illustrations show the vehicle class. Exact model depends on availability; we confirm the car and registration number before your trip.</p>
 </div></section>''' + section('Every vehicle', 'Standards across <span class="hl">the fleet</span>', features([
-        ('📄', 'Commercial papers', 'Permit, insurance, fitness and PUC carried in the car.'),
-        ('👮', 'Verified driver', 'Police verification and medical fitness on record.'),
-        ('🧼', 'Cleaned before trips', 'Interior cleaned before every booking.'),
-        ('❄️', 'Working AC', 'Checked before every trip.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#file"/></svg>', 'Commercial papers', 'Permit, insurance, fitness and PUC carried in the car.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#badge"/></svg>', 'Verified driver', 'Police verification and medical fitness on record.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#sparkles"/></svg>', 'Cleaned before trips', 'Interior cleaned before every booking.'),
+        ('<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#snow"/></svg>', 'Working AC', 'Checked before every trip.'),
     ]), alt=True) + article('''
 <h2>Which vehicle should I book?</h2>
 ''' + table(['Group', 'Recommended', 'Why'], [

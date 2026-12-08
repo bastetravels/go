@@ -1522,3 +1522,28 @@ p, li { text-wrap: pretty; }
 @media (max-width: 420px) {
   .coverage-grid { grid-template-columns: 1fr; }
 }
+
+/* ═══ Premium polish (Dec 2026) ═══ */
+/* Line icons replace emoji: one consistent, crisp set at any size. */
+.ic { width: 1.1em; height: 1.1em; display: inline-block; vertical-align: -0.18em; flex: none; }
+.btn .ic { width: 1.15em; height: 1.15em; }
+.route-icon .ic, [aria-hidden="true"] > .ic:only-child { width: 1em; height: 1em; }
+.float-btn .ic { width: 26px; height: 26px; }
+.foot-h .ic { color: #4a90f0; }
+.topbar .ic, .foot-contact-row .ic, .cta-contact .ic { opacity: .9; }
+.hero-badge .ic { color: var(--green); }
+
+/* First screen: no fade-in on content that is already in view (faster first paint, nothing looks washed out). */
+.hero .reveal, .page-hero .reveal, .route-hero .reveal { opacity: 1; transform: none; transition: none; }
+
+/* Fare box: the guidance message is quiet; only a real fare is big. */
+.fare-box .val.msg { font-size: 15px; font-weight: 600; color: var(--text-muted); line-height: 1.45; }
+
+/* Phones: the bottom bar already carries Call + WhatsApp; the floating bubbles only covered content. */
+@media (max-width: 640px) { .float-cta { display: none; } }
+
+/* Calmer, more refined surfaces. */
+.btn { letter-spacing: -0.005em; }
+.float-btn::before { animation-duration: 3s; }
+@media (prefers-reduced-motion: reduce) { .float-btn::before { animation: none; } }
+.lp-related.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
