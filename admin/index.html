@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Baste Travels Admin</title>
+<link rel="icon" href="/assets/img/favicon.ico">
+<link rel="stylesheet" href="/assets/css/panel.css">
+</head>
+<body>
+<div id="app"></div>
+<div class="drawer" id="drawer"><div class="in" id="drawerIn"></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/assets/js/config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SITE = 'https://bastetravels.com';
+  var sb = supabase.createClient(BT_CONFIG.supabaseUrl, BT_CONFIG.supabaseKey);
+  var app = document.getElementById('app'), drawer = document.getElementById('drawer'), dIn = document.getElementById('drawerIn');
+  var tab = 'follow', me = null, partnersCache = [];
+
+  // ---------- helpers ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rs(n) { return n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN'); }
+  function dt(s) { return s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'; }
+  function d(s) { return s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
+  function tag(s) { return '<span class="tag ' + esc(s) + '">' + esc(String(s || '').replace(/_/g, ' ')) + '</span>'; }
+  function veh(v) { return { '5': '5-seater', '7': '7-seater', tempo: 'Tempo', any: 'Any' }[v] || v || '—'; }
+  function wa(phone, text) { return 'https://wa.me/91' + esc(phone) + '?text=' + encodeURIComponent(text); }
+  function pname(p) { return p ? (p.business_name || p.owner_name) + ' (' + p.code + ')' : '—'; }
+  function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 3500); }
+  function fail(e) { toast((e && (e.message || e.error)) || 'Something went wrong'); console.error(e); }
+  async function q(p) { var r = await p; if (r.error) throw r.error; return r.data; }
+  function openDrawer(html) { dIn.innerHTML = '<div class="row" style="justify-content:flex-end"><button class="btn sm" data-close>Close ✕</button></div>' + html; drawer.classList.add('on'); }
+  function closeDrawer() { drawer.classList.remove('on'); }
+  drawer.addEventListener('click', function (e) { if (e.target === drawer || e.target.hasAttribute('data-close')) closeDrawer(); });
+  function tripLink(code) { return SITE + '/trip.html?c=' + code; }
+
+  // ---------- auth ----------
+  async function boot() {
+    var s = (await sb.auth.getSession()).data.session;
+    if (!s) return loginView();
+    var ok = (await sb.rpc('is_admin')).data;
+    if (!ok) {
+      app.innerHTML = '<div class="login card"><h2>Waiting for admin access</h2><p>You are signed in as <b>' + esc(s.user.email) + '</b>, but this login is not an admin yet.</p><p class="muted small">Ask your developer to add this account as admin. User id: <code>' + esc(s.user.id) + '</code></p><button class="btn" id="out">Sign out</button></div>';
+      document.getElementById('out').onclick = async function () { await sb.auth.signOut(); boot(); };
+      return;
+    }
+    me = s.user; shell();
+  }
+  function loginView() {
+    app.innerHTML = '<div class="login card"><h2>Baste Travels Admin</h2><form id="lf"><label class="f">Email</label><input id="le" type="email" autocomplete="username" required><label class="f">Password</label><input id="lp" type="password" autocomplete="current-password" required minlength="8"><div class="row" style="margin-top:12px"><button class="btn p">Sign in</button><button type="button" class="btn" id="su">Create login</button></div><div id="lm"></div></form></div>';
+    var lm = document.getElementById('lm');
+    document.getElementById('lf').onsubmit = async function (e) {
+      e.preventDefault();
+      var r = await sb.auth.signInWithPassword({ email: document.getElementById('le').value.trim(), password: document.getElementById('lp').value });
+      if (r.error) { lm.innerHTML = '<div class="msg">' + esc(r.error.message) + '</div>'; return; }
+      boot();
+    };
+    document.getElementById('su').onclick = async function () {
+      var r = await sb.auth.signUp({ email: document.getElementById('le').value.trim(), password: document.getElementById('lp').value });
+      lm.innerHTML = r.error ? '<div class="msg">' + esc(r.error.message) + '</div>' : '<div class="msg ok">Login created. If an email arrives, confirm it, then sign in. Your developer will then switch on admin access.</div>';
+    };
+  }
+
+  function shell() {
+    app.innerHTML = '<div class="top"><b>Baste Travels · Admin</b><span class="sp"></span><span class="small hide-m">' + esc(me.email) + '</span><button id="out">Sign out</button></div>' +
+      '<nav class="tabs" id="tabs">' + [['follow', 'Follow-ups'], ['leads', 'Leads'], ['partners', 'Partners'], ['dash', 'Dashboard'], ['settings', 'Settings']].map(function (t) {
+        return '<button data-tab="' + t[0] + '">' + t[1] + '<span class="n" id="n-' + t[0] + '" hidden></span></button>';
+      }).join('') + '</nav><main id="main"></main>';
+    document.getElementById('out').onclick = async function () { await sb.auth.signOut(); location.reload(); };
+    document.getElementById('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } };
+    render(); counts(); setInterval(counts, 60000);
+  }
+  async function counts() {
+    try {
+      var st = await q(sb.rpc('admin_stats'));
+      var set = function (id, n) { var el = document.getElementById('n-' + id); if (!el) return; el.hidden = !n; el.textContent = n; };
+      set('follow', st.followups_due); set('leads', st.open_unassigned); set('partners', st.partners_pending);
+    } catch (e) { /* ignore */ }
+  }
+  function render() {
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+    var m = document.getElementById('main'); m.innerHTML = '<div class="empty">Loading…</div>';
+    ({ dash: dash, leads: leads, partners: partners, follow: follow, settings: settings })[tab](m).catch(fail);
+  }
+  async function loadPartners() { partnersCache = await q(sb.from('partners').select('id,code,owner_name,business_name,phone,city,base_area,vehicle_types,wallet_balance,status,trips_completed,rating_sum,rating_count').order('created_at', { ascending: false })); return partnersCache; }
+
+  // ---------- dashboard ----------
+  async function dash(m) {
+    var s = await q(sb.rpc('admin_stats'));
+    var k = [['Leads today', s.leads_today], ['Leads 7 days', s.leads_7d], ['Leads 30 days', s.leads_30d], ['Assigned 30 days', s.assigned_30d], ['Completed 30 days', s.completed_30d], ['Open / not assigned', s.open_unassigned],
+      ['Lead fees today', rs(s.fees_today)], ['Lead fees 30 days', rs(s.fees_30d)], ['Top-ups 30 days', rs(s.topups_30d)], ['Partner wallets', rs(s.wallets_total)], ['Active partners', s.partners_approved], ['Applications', s.partners_pending], ['Follow-ups due', s.followups_due], ['Flagged trips', s.flagged]];
+    var max = Math.max.apply(null, [1].concat(s.by_day.map(function (x) { return x.n; })));
+    m.innerHTML = '<div class="grid">' + k.map(function (x) { return '<div class="card kpi"><div class="l">' + x[0] + '</div><div class="v">' + esc(x[1]) + '</div></div>'; }).join('') + '</div>' +
+      '<div class="card"><h3 style="margin-top:0">Leads per day (14 days)</h3>' + (s.by_day.length ? s.by_day.map(function (x) {
+        return '<div class="row small"><span style="width:70px">' + esc(d(x.d)).replace(/ \d{4}$/, '') + '</span><span style="height:12px;border-radius:6px;background:var(--brand);width:' + (x.n / max * 70) + '%"></span><b>' + x.n + '</b></div>';
+      }).join('') : '<p class="muted">No leads yet.</p>') + '</div>' +
+      '<div class="card"><h3 style="margin-top:0">Where leads come from (30 days)</h3><table><tr><th>Page</th><th>Leads</th></tr>' + s.by_source.map(function (x) { return '<tr><td>' + esc(x.src) + '</td><td>' + x.n + '</td></tr>'; }).join('') + '</table></div>' +
+      '<p class="muted small">Revenue = lead fees taken from partner wallets (accept fee ± trip adjustment − refunds). Top-ups are partner money held in wallets, not revenue.</p>';
+  }
+
+  // ---------- leads ----------
+  var leadFilter = 'active', leadSearch = '', leadPage = 0;
+  var ACTIVE = ['new', 'offered', 'unassigned', 'assigned', 'contacted', 'cancel_requested'];
+  async function leads(m) {
+    m.innerHTML = '<div class="card row"><select id="lf" style="width:auto">' + [['active', 'Open'], ['unassigned', 'Not assigned'], ['offered', 'Offered'], ['assigned', 'Assigned'], ['completed', 'Completed'], ['cancel_requested', 'Cancel requested'], ['flagged', 'Flagged'], ['all', 'All']].map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === leadFilter ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<input id="ls" placeholder="Search code, mobile, name, place" style="flex:1;min-width:180px" value="' + esc(leadSearch) + '"><button class="btn p" id="addl">+ Phone lead</button></div><div class="card" style="padding:0;overflow-x:auto"><table id="lt"></table></div><div class="row"><button class="btn" id="more">Load more</button></div>';
+    document.getElementById('lf').onchange = function (e) { leadFilter = e.target.value; leadPage = 0; leads(m).catch(fail); };
+    document.getElementById('ls').onchange = function (e) { leadSearch = e.target.value.trim(); leadPage = 0; leads(m).catch(fail); };
+    document.getElementById('addl').onclick = addLead;
+    document.getElementById('more').onclick = function () { leadPage++; fill(true).catch(fail); };
+    async function fill(append) {
+      var qq = sb.from('leads').select('id,code,name,phone,pickup,dropoff,travel_date,vehicle,distance_km,status,flagged,created_at,source_page,partners(code,owner_name,business_name)').order('created_at', { ascending: false }).range(leadPage * 50, leadPage * 50 + 49);
+      if (leadFilter === 'active') qq = qq.in('status', ACTIVE); else if (leadFilter === 'flagged') qq = qq.eq('flagged', true); else if (leadFilter !== 'all') qq = qq.eq('status', leadFilter);
+      if (leadSearch) { var t = leadSearch.replace(/[%,()]/g, ' '); qq = qq.or('code.ilike.%' + t + '%,phone.ilike.%' + t + '%,name.ilike.%' + t + '%,pickup.ilike.%' + t + '%,dropoff.ilike.%' + t + '%'); }
+      var rows = await q(qq), lt = document.getElementById('lt');
+      var html = rows.map(function (l) {
+        return '<tr class="click" data-lead="' + l.id + '"><td><b>' + esc(l.code) + '</b><div class="small muted">' + dt(l.created_at) + '</div></td><td>' + esc(l.pickup) + ' → ' + esc(l.dropoff) + '<div class="small muted">' + d(l.travel_date) + ' · ' + veh(l.vehicle) + (l.distance_km ? ' · ' + l.distance_km + ' km' : '') + '</div></td><td class="hide-m">' + esc(l.name || '—') + '<div class="small muted">' + esc(l.phone) + '</div></td><td>' + tag(l.status) + (l.flagged ? ' ' + tag('flag') : '') + '<div class="small muted">' + esc(l.partners ? pname(l.partners) : '') + '</div></td></tr>';
+      }).join('');
+      if (!append) lt.innerHTML = '<tr><th>Code</th><th>Trip</th><th class="hide-m">Customer</th><th>Status</th></tr>' + (html || '<tr><td colspan="4" class="empty">No leads here.</td></tr>');
+      else lt.insertAdjacentHTML('beforeend', html);
+      document.getElementById('more').hidden = rows.length < 50;
+    }
+    document.getElementById('lt').onclick = function (e) { var r = e.target.closest('[data-lead]'); if (r) leadDrawer(r.dataset.lead); };
+    await fill(false);
+  }
+
+  function addLead() {
+    openDrawer('<h2>Add a phone / WhatsApp lead</h2><p class="muted small">Every enquiry goes into the pipeline, including calls, so none are lost.</p><form id="al">' +
+      ['name|Customer name', 'phone|Mobile (10 digits)', 'pickup|Pickup', 'dropoff|Drop', 'travel_date|Travel date|date', 'travel_time|Time', 'distance_km|Trip km (total, for the lead fee)|number', 'passengers|Passengers|number'].map(function (f) {
+        var p = f.split('|'); return '<label class="f">' + p[1] + '</label><input name="' + p[0] + '" type="' + (p[2] || 'text') + '"' + (p[0] === 'phone' ? ' required' : '') + '>'; }).join('') +
+      '<label class="f">Car</label><select name="vehicle"><option value="5">5-seater</option><option value="7">7-seater</option><option value="tempo">Tempo Traveller</option><option value="any">Any</option></select><label class="f">Trip type</label><select name="trip_type"><option>One way</option><option>Round trip</option><option>Airport</option><option>Local</option><option>Corporate</option></select><label class="f">Notes</label><textarea name="message" rows="3"></textarea><div class="row" style="margin-top:12px"><button class="btn p">Save lead</button></div></form>');
+    document.getElementById('al').onsubmit = async function (e) {
+      e.preventDefault();
+      var p = Object.fromEntries(new FormData(e.target)); p.source_form = 'admin'; p.source_page = 'admin';
+      try { var r = await q(sb.rpc('submit_lead', { p: p })); toast('Saved ' + r.code); closeDrawer(); render(); } catch (err) { fail(err); }
+    };
+  }
+
+  async function leadDrawer(id) {
+    openDrawer('<div class="empty">Loading…</div>');
+    var l = (await q(sb.from('leads').select('*, partners(id,code,owner_name,business_name,phone)').eq('id', id).single()));
+    var ev = await q(sb.from('lead_events').select('*').eq('lead_id', id).order('created_at', { ascending: false }));
+    var offers = await q(sb.from('lead_offers').select('*, partners(code,owner_name,business_name)').eq('lead_id', id).order('offered_at', { ascending: false }));
+    var ps = (partnersCache.length ? partnersCache : await loadPartners()).filter(function (p) { return p.status === 'approved'; });
+    var p = l.partners, open = ['new', 'offered', 'unassigned'].indexOf(l.status) >= 0;
+    var cMsg = 'Namaste ' + (l.name || '') + ', this is Baste Travels about your cab request ' + l.code + ' (' + l.pickup + ' → ' + l.dropoff + (l.travel_date ? ', ' + d(l.travel_date) : '') + ').';
+    var h = '<h2>' + esc(l.code) + ' ' + tag(l.status) + (l.flagged ? ' ' + tag('flag') : '') + '</h2>' +
+      (l.flagged ? '<div class="msg">' + esc(l.flag_reason) + '</div>' : '') +
+      '<div class="card kv"><div>Customer</div><div>' + esc(l.name || '—') + ' · <a href="tel:+91' + esc(l.phone) + '">' + esc(l.phone) + '</a></div>' +
+      '<div>Trip</div><div>' + esc(l.trip_type || '') + ' ' + esc(l.pickup) + ' → ' + esc(l.dropoff) + '</div><div>Date</div><div>' + d(l.travel_date) + ' ' + esc(l.travel_time || '') + '</div>' +
+      '<div>Car / people</div><div>' + veh(l.vehicle) + ' · ' + esc(l.passengers || '—') + '</div><div>Distance</div><div>' + (l.distance_km || '—') + ' km' + (l.est_fare ? ' · est. ' + rs(l.est_fare) : '') + '</div>' +
+      '<div>Message</div><div>' + esc(l.message || '—') + '</div><div>Source</div><div>' + esc(l.source_page || '—') + ' · ' + esc(l.source_form || '') + ' · ' + esc(Object.entries(l.utm || {}).map(function (x) { return x.join('='); }).join(' ')) + '</div>' +
+      '<div>Partner</div><div>' + (p ? esc(pname(p)) + ' · <a href="tel:+91' + esc(p.phone) + '">' + esc(p.phone) + '</a>' : '—') + '</div>' +
+      '<div>Lead fee</div><div>' + rs(l.fee_amount) + (l.fee_km ? ' for ' + l.fee_km + ' km' : '') + (l.final_km ? ' · actual ' + l.final_km + ' km' : '') + '</div>' +
+      '<div>Customer says</div><div>' + (l.customer_trip_done ? esc(l.customer_trip_done) + (l.customer_rating ? ' · ' + l.customer_rating + '★' : '') + ' ' + esc(l.customer_feedback || '') : 'not asked yet') + '</div></div>' +
+      '<div class="card row"><a class="btn g" target="_blank" href="' + wa(l.phone, cMsg) + '">WhatsApp customer</a><a class="btn" href="tel:+91' + esc(l.phone) + '">Call</a>' +
+      '<a class="btn" target="_blank" href="' + wa(l.phone, 'Namaste ' + (l.name || '') + ', how was your Baste Travels trip ' + l.code + '? Please confirm in 20 seconds: ' + tripLink(l.code)) + '">Send feedback link</a>' +
+      (p ? '<a class="btn" target="_blank" href="' + wa(p.phone, 'Baste Travels trip ' + l.code + ': ' + l.pickup + ' → ' + l.dropoff + '. Please update the trip in your portal: ' + SITE + '/partner/') + '">WhatsApp partner</a>' : '') + '</div>';
+    if (l.status === 'cancel_requested') h += '<div class="card"><b>Partner says the customer cancelled.</b><p class="small muted">Call the customer first. Refund the ₹' + esc(l.fee_amount) + ' lead fee only if the customer confirms the trip did not happen.</p><div class="row"><button class="btn g" data-cancel="1">Confirmed, refund partner</button><button class="btn d" data-cancel="0">Trip happened, no refund</button></div></div>';
+    h += '<div class="card"><h3 style="margin-top:0">Trip details</h3><form id="le"><div class="row"><div style="flex:1"><label class="f">Total km (sets the lead fee)</label><input name="distance_km" type="number" min="1" max="5000" value="' + esc(l.distance_km || '') + '"></div><div style="flex:1"><label class="f">Travel date</label><input name="travel_date" type="date" value="' + esc(l.travel_date || '') + '"></div><div style="flex:1"><label class="f">Car</label><select name="vehicle">' + ['5', '7', 'tempo', 'any'].map(function (v) { return '<option value="' + v + '"' + (l.vehicle === v ? ' selected' : '') + '>' + veh(v) + '</option>'; }).join('') + '</select></div></div>' +
+      '<label class="f">Admin notes</label><textarea name="admin_notes" rows="2">' + esc(l.admin_notes || '') + '</textarea><div class="row" style="margin-top:10px"><button class="btn p">Save</button>' +
+      (['completed', 'cancelled', 'spam', 'lost'].indexOf(l.status) < 0 && !p ? '<button type="button" class="btn d" data-st="lost">Mark lost</button><button type="button" class="btn d" data-st="spam">Spam</button>' : '') + '</div></form></div>';
+    if (open) {
+      h += '<div class="card offer"><h3 style="margin-top:0">Send to partners</h3><p class="small muted">Partners see route, date, car and km (no name or number) and the first to accept gets it. Fee = km × ₹1, taken from their wallet.</p>' +
+        (ps.length ? ps.map(function (x) { var need = (l.distance_km || 0); return '<label class="row small" style="padding:4px 0"><input type="checkbox" name="op" value="' + x.id + '" style="width:auto"> ' + esc(pname(x)) + ' <span class="muted">' + esc(x.base_area || x.city || '') + ' · ' + esc((x.vehicle_types || []).map(veh).join(', ')) + ' · wallet ' + rs(x.wallet_balance) + (x.wallet_balance < need ? ' ⚠ low' : '') + '</span></label>'; }).join('') : '<p class="muted">No approved partners yet.</p>') +
+        '<div class="row" style="margin-top:8px"><button class="btn p" id="offSel">Offer to selected</button><button class="btn" id="offAuto">Offer to all matching</button></div>' +
+        '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h4 style="margin:0 0 6px">Or assign directly</h4><div class="row"><select id="asP" style="flex:1">' + ps.map(function (x) { return '<option value="' + x.id + '">' + esc(pname(x)) + ' · ' + rs(x.wallet_balance) + '</option>'; }).join('') + '</select><label class="row small" style="width:auto"><input type="checkbox" id="asC" checked style="width:auto"> charge lead fee</label><button class="btn" id="asB">Assign</button></div></div>';
+    }
+    if (offers.length) h += '<div class="card"><h3 style="margin-top:0">Offers</h3><table>' + offers.map(function (o) { return '<tr><td>' + esc(pname(o.partners)) + '</td><td>' + tag(o.status) + '</td><td class="small muted">' + dt(o.offered_at) + '</td><td>' + rs(o.fee_amount) + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div class="card"><h3 style="margin-top:0">Timeline</h3><ul class="tl">' + ev.map(function (e) { return '<li>' + esc(e.message) + '<small>' + dt(e.created_at) + ' · ' + esc(e.actor) + '</small></li>'; }).join('') + '</ul></div>';
+    openDrawer(h);
+
+    var after = function (msg) { toast(msg); closeDrawer(); render(); counts(); };
+    document.getElementById('le').onsubmit = async function (e) {
+      e.preventDefault(); var f = Object.fromEntries(new FormData(e.target));
+      try { await q(sb.from('leads').update({ distance_km: f.distance_km ? +f.distance_km : null, travel_date: f.travel_date || null, vehicle: f.vehicle, admin_notes: f.admin_notes }).eq('id', id)); toast('Saved'); leadDrawer(id); } catch (err) { fail(err); }
+    };
+    dIn.querySelectorAll('[data-st]').forEach(function (b) { b.onclick = async function () { if (!confirm('Mark this lead ' + b.dataset.st + '?')) return; try { await q(sb.from('leads').update({ status: b.dataset.st }).eq('id', id)); after('Updated'); } catch (err) { fail(err); } }; });
+    dIn.querySelectorAll('[data-cancel]').forEach(function (b) { b.onclick = async function () { try { await q(sb.rpc('admin_resolve_cancel', { p_lead: id, p_refund: b.dataset.cancel === '1', p_note: prompt('Note (what the customer said)') || '' })); after('Cancellation resolved'); } catch (err) { fail(err); } }; });
+    if (open) {
+      var offer = async function (ids) {
+        if (!l.distance_km) { toast('Enter and save the trip km first'); return; }
+        try { var r = await q(sb.rpc('admin_offer_lead', { p_lead: id, p_partners: ids })); if (!r) return toast('No partner matched (car type or wallet balance). Tick partners by hand or assign directly.'); after('Offered to ' + r + ' partner(s)'); } catch (err) { fail(err); }
+      };
+      document.getElementById('offSel').onclick = function () { var ids = Array.prototype.map.call(dIn.querySelectorAll('input[name=op]:checked'), function (c) { return c.value; }); if (!ids.length) return toast('Tick at least one partner'); offer(ids); };
+      document.getElementById('offAuto').onclick = function () { offer(null); };
+      var asB = document.getElementById('asB');
+      if (asB) asB.onclick = async function () {
+        var pid = document.getElementById('asP').value; if (!pid) return;
+        try { await q(sb.rpc('admin_assign', { p_lead: id, p_partner: pid, p_charge: document.getElementById('asC').checked })); after('Assigned'); } catch (err) { fail(err); }
+      };
+    }
+  }
+
+  // ---------- partners ----------
+  var pFilter = 'pending';
+  async function partners(m) {
+    var rows = await loadPartners();
+    var list = pFilter === 'all' ? rows : rows.filter(function (p) { return p.status === pFilter; });
+    m.innerHTML = '<div class="card row"><select id="pf" style="width:auto">' + [['pending', 'Applications'], ['approved', 'Active'], ['suspended', 'Suspended'], ['rejected', 'Rejected'], ['all', 'All']].map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === pFilter ? ' selected' : '') + '>' + o[1] + ' (' + (o[0] === 'all' ? rows.length : rows.filter(function (p) { return p.status === o[0]; }).length) + ')</option>'; }).join('') + '</select><span class="muted small">Partner sign-up page: <a href="/partners.html" target="_blank">/partners.html</a></span></div>' +
+      '<div class="card" style="padding:0;overflow-x:auto"><table><tr><th>Partner</th><th class="hide-m">Area · cars</th><th>Wallet</th><th class="hide-m">Trips</th><th>Status</th></tr>' +
+      (list.map(function (p) { return '<tr class="click" data-p="' + p.id + '"><td><b>' + esc(p.business_name || p.owner_name) + '</b><div class="small muted">' + esc(p.code) + ' · ' + esc(p.phone) + '</div></td><td class="hide-m">' + esc([p.base_area, p.city].filter(Boolean).join(', ')) + '<div class="small muted">' + esc((p.vehicle_types || []).map(veh).join(', ')) + '</div></td><td>' + rs(p.wallet_balance) + '</td><td class="hide-m">' + p.trips_completed + (p.rating_count ? ' · ' + (p.rating_sum / p.rating_count).toFixed(1) + '★' : '') + '</td><td>' + tag(p.status) + '</td></tr>'; }).join('') || '<tr><td colspan="5" class="empty">Nobody here.</td></tr>') + '</table></div>';
+    document.getElementById('pf').onchange = function (e) { pFilter = e.target.value; partners(m).catch(fail); };
+    m.querySelector('table').onclick = function (e) { var r = e.target.closest('[data-p]'); if (r) partnerDrawer(r.dataset.p); };
+  }
+
+  async function partnerDrawer(id) {
+    openDrawer('<div class="empty">Loading…</div>');
+    var p = await q(sb.from('partners').select('*').eq('id', id).single());
+    var led = await q(sb.from('wallet_ledger').select('*').eq('partner_id', id).order('created_at', { ascending: false }).limit(100));
+    var veh2 = await q(sb.from('partner_vehicles').select('*').eq('partner_id', id));
+    var h = '<h2>' + esc(p.business_name || p.owner_name) + ' ' + tag(p.status) + '</h2><p class="muted">' + esc(p.code) + '</p>' +
+      '<div class="card kv"><div>Owner</div><div>' + esc(p.owner_name) + '</div><div>Mobile</div><div><a href="tel:+91' + esc(p.phone) + '">' + esc(p.phone) + '</a></div><div>Area</div><div>' + esc([p.base_area, p.city].filter(Boolean).join(', ')) + '</div>' +
+      '<div>Cars</div><div>' + esc((p.vehicle_types || []).map(veh).join(', ')) + ' · fleet ' + esc(p.fleet_size) + '</div><div>Wallet</div><div class="big">' + rs(p.wallet_balance) + '</div><div>Trips</div><div>' + p.trips_completed + (p.rating_count ? ' · ' + (p.rating_sum / p.rating_count).toFixed(1) + '★ (' + p.rating_count + ')' : '') + '</div><div>Applied</div><div>' + dt(p.created_at) + '</div></div>' +
+      '<div class="card row"><a class="btn g" target="_blank" href="' + wa(p.phone, 'Namaste ' + p.owner_name + ', this is Baste Travels about your partner application.') + '">WhatsApp</a>' +
+      (p.status !== 'approved' && p.status !== 'rejected' ? '<button class="btn p" data-act="approve">Approve &amp; create login</button>' : '') +
+      (p.status === 'approved' ? '<button class="btn" data-act="reset_password">Reset password</button><button class="btn d" data-act="suspend">Suspend</button>' : '') +
+      (p.status === 'pending' ? '<button class="btn d" data-act="reject">Reject</button>' : '') + '</div><div id="pw"></div>' +
+      '<div class="card"><h3 style="margin-top:0">Wallet</h3><p class="small muted">Use this when a partner pays you by UPI or cash. Online top-ups are credited automatically.</p><form id="wf" class="row"><input name="amount" type="number" step="1" placeholder="₹ (minus to deduct)" required style="flex:1;min-width:120px"><select name="kind" style="width:auto"><option value="topup">Top-up received</option><option value="bonus">Bonus</option><option value="refund">Refund</option><option value="adjustment">Adjustment</option></select><input name="reference" placeholder="UPI ref" style="flex:1;min-width:120px"><input name="note" placeholder="Note" style="flex:1;min-width:120px"><button class="btn p">Post</button></form>' +
+      '<table style="margin-top:10px">' + (led.map(function (x) { return '<tr><td class="small">' + dt(x.created_at) + '</td><td>' + tag(x.kind) + '</td><td style="color:' + (x.amount < 0 ? 'var(--bad)' : 'var(--ok)') + '">' + (x.amount > 0 ? '+' : '') + rs(x.amount) + '</td><td class="small muted">' + esc([x.reference, x.note].filter(Boolean).join(' · ')) + '<br>bal ' + rs(x.balance_after) + '</td></tr>'; }).join('') || '<tr><td class="muted">No transactions yet.</td></tr>') + '</table></div>' +
+      '<div class="card"><h3 style="margin-top:0">Vehicles</h3>' + (veh2.map(function (v) { return '<div class="small">' + esc(veh(v.category)) + ' · ' + esc(v.model || '') + ' · <b>' + esc(v.reg_no || '') + '</b> · permit ' + d(v.permit_valid_till) + ' · insurance ' + d(v.insurance_valid_till) + '</div>'; }).join('') || '<p class="muted small">None added yet (the partner adds them in the portal).</p>') + '</div>' +
+      '<div class="card"><h3 style="margin-top:0">Admin notes</h3><textarea id="pn" rows="3">' + esc(p.admin_notes || '') + '</textarea><button class="btn" id="pns" style="margin-top:8px">Save notes</button></div>';
+    openDrawer(h);
+    dIn.querySelectorAll('[data-act]').forEach(function (b) {
+      b.onclick = async function () {
+        var act = b.dataset.act;
+        if (act !== 'approve' && !confirm(act.replace('_', ' ') + ' ' + (p.business_name || p.owner_name) + '?')) return;
+        b.disabled = true;
+        var r = await sb.functions.invoke('partner-account', { body: { action: act, partner_id: id } });
+        b.disabled = false;
+        var data = r.data || {};
+        if (r.error || data.error) { var m = data.error; if (!m && r.error && r.error.context) { try { m = (await r.error.context.json()).error; } catch (e) { /* */ } } return fail({ message: m || (r.error && r.error.message) }); }
+        if (data.temp_password) {
+          var txt = 'Namaste ' + p.owner_name + ', welcome to Baste Travels partners.\nPortal: ' + SITE + '/partner/\nMobile: ' + data.login_mobile + '\nPassword: ' + data.temp_password + '\nAdd wallet balance to start getting trips (₹1 per km, only for trips you accept).';
+          document.getElementById('pw').innerHTML = '<div class="card"><b>Login ready.</b> This password is shown only once:<div class="secret" style="margin:8px 0">' + esc(data.temp_password) + '</div><a class="btn g" target="_blank" href="' + wa(p.phone, txt) + '">Send login on WhatsApp</a></div>';
+          loadPartners(); counts();
+        } else { toast('Done'); closeDrawer(); render(); counts(); }
+      };
+    });
+    document.getElementById('wf').onsubmit = async function (e) {
+      e.preventDefault(); var f = Object.fromEntries(new FormData(e.target));
+      if (!confirm('Post ' + rs(f.amount) + ' (' + f.kind + ') to this wallet?')) return;
+      try { await q(sb.rpc('admin_wallet_adjust', { p_partner: id, p_amount: +f.amount, p_kind: f.kind, p_reference: f.reference, p_note: f.note })); toast('Wallet updated'); loadPartners(); partnerDrawer(id); } catch (err) { fail(err); }
+    };
+    document.getElementById('pns').onclick = async function () { try { await q(sb.from('partners').update({ admin_notes: document.getElementById('pn').value }).eq('id', id)); toast('Saved'); } catch (err) { fail(err); } };
+  }
+
+  // ---------- follow-ups ----------
+  var FK = {
+    new_lead: ['Confirm new request', 'Call the customer, confirm the trip and km, then send it to partners.'],
+    unassigned_lead: ['No partner took it', 'Offer to more partners or assign directly. Tell the customer what is happening.'],
+    partner_contact: ['Partner has not called', 'The partner accepted but has not marked "Contacted". Chase the partner.'],
+    customer_check: ['Ask the customer', 'Did the trip happen? How was it? Record the answer.'],
+    partner_report: ['Partner must close the trip', 'Ask the partner to mark the trip completed with total km.'],
+    cancel_review: ['Cancellation to check', 'Confirm with the customer before refunding the lead fee.'],
+    low_balance: ['Partner wallet low', 'Ask the partner to top up so they keep getting trips.'],
+    new_partner: ['New partner application', 'Verify documents, then approve or reject.']
+  };
+  async function follow(m) {
+    var rows = await q(sb.from('followups').select('*, leads(id,code,name,phone,pickup,dropoff,travel_date,status), partners(id,code,owner_name,business_name,phone,wallet_balance)').is('done_at', null).order('due_at', { ascending: true }).limit(200));
+    var now = Date.now();
+    m.innerHTML = '<p class="muted small">Everything waiting on someone: customers, partners and you. Oldest first. Nothing leaves this list until it is closed.</p>' +
+      (rows.map(function (f) {
+        var k = FK[f.kind] || [f.kind, ''], l = f.leads, p = f.partners, due = new Date(f.due_at).getTime() <= now;
+        var btns = '';
+        if (l && ['new_lead', 'unassigned_lead', 'customer_check', 'cancel_review'].indexOf(f.kind) >= 0) {
+          var t = f.kind === 'customer_check' ? 'Namaste ' + (l.name || '') + ', how was your Baste Travels trip ' + l.code + '? Please confirm in 20 seconds: ' + tripLink(l.code)
+            : 'Namaste ' + (l.name || '') + ', this is Baste Travels about your cab request ' + l.code + ' (' + l.pickup + ' → ' + l.dropoff + ').';
+          btns += '<a class="btn sm g" target="_blank" href="' + wa(l.phone, t) + '">WhatsApp customer</a><a class="btn sm" href="tel:+91' + esc(l.phone) + '">Call customer</a>';
+        }
+        if (p && ['partner_contact', 'partner_report', 'low_balance', 'new_partner'].indexOf(f.kind) >= 0) {
+          var pt = f.kind === 'low_balance' ? 'Namaste, your Baste Travels wallet is ' + rs(p.wallet_balance) + '. Top up to keep getting trips: ' + SITE + '/partner/'
+            : f.kind === 'new_partner' ? 'Namaste ' + p.owner_name + ', thank you for applying to Baste Travels. Please share your RC, permit, insurance and driver licence photos here.'
+            : 'Namaste, Baste Travels trip ' + (l ? l.code : '') + ': please ' + (f.kind === 'partner_contact' ? 'call the customer now and tap "Contacted"' : 'mark the trip completed with total km') + ' in your portal: ' + SITE + '/partner/';
+          btns += '<a class="btn sm g" target="_blank" href="' + wa(p.phone, pt) + '">WhatsApp partner</a><a class="btn sm" href="tel:+91' + esc(p.phone) + '">Call partner</a>';
+        }
+        if (l) btns += '<button class="btn sm" data-ol="' + l.id + '">Open lead</button>';
+        if (p && f.kind === 'new_partner') btns += '<button class="btn sm" data-opn="' + p.id + '">Open partner</button>';
+        var close = f.kind === 'customer_check'
+          ? '<select data-cc="' + f.id + '" style="width:auto"><option value="">Customer says…</option><option value="yes|5">Trip done · 5★</option><option value="yes|4">Trip done · 4★</option><option value="yes|3">Trip done · 3★</option><option value="yes|2">Trip done · 2★</option><option value="yes|1">Trip done · 1★</option><option value="no|">Trip did NOT happen</option><option value="cancelled|">Customer cancelled</option><option value="noans|">No answer</option></select>'
+          : '<select data-close="' + f.id + '" style="width:auto"><option value="">Close as…</option><option value="done">Done</option><option value="no_answer">No answer (try again in 4h)</option><option value="not_needed">Not needed</option></select>';
+        return '<div class="card"' + (due ? ' style="border-left:4px solid var(--bad)"' : '') + '><div class="row"><b>' + esc(k[0]) + '</b>' + (l ? tag(l.status) + ' <span class="muted small">' + esc(l.code) + ' · ' + esc(l.pickup) + ' → ' + esc(l.dropoff) + ' · ' + d(l.travel_date) + '</span>' : '') + (p ? '<span class="muted small">' + esc(pname(p)) + '</span>' : '') + '<span class="sp" style="flex:1"></span><span class="small ' + (due ? '' : 'muted') + '" style="' + (due ? 'color:var(--bad)' : '') + '">' + (due ? 'due ' : 'from ') + dt(f.due_at) + (f.attempts ? ' · try ' + (f.attempts + 1) : '') + '</span></div>' +
+          '<p class="small muted" style="margin:6px 0">' + esc(k[1]) + (f.note ? ' — ' + esc(f.note) : '') + '</p><div class="row">' + btns + close + '</div></div>';
+      }).join('') || '<div class="card empty">All clear. Nothing waiting.</div>');
+    m.onclick = function (e) {
+      var a = e.target.closest('[data-ol]'); if (a) return leadDrawer(a.dataset.ol);
+      var b = e.target.closest('[data-opn]'); if (b) return partnerDrawer(b.dataset.opn);
+    };
+    m.querySelectorAll('[data-close]').forEach(function (s) {
+      s.onchange = async function () { if (!s.value) return; var note = s.value === 'done' ? (prompt('Short note (optional)') || '') : ''; try { await q(sb.rpc('admin_close_followup', { p_id: s.dataset.close, p_outcome: s.value, p_note: note })); toast('Updated'); render(); counts(); } catch (err) { fail(err); } };
+    });
+    m.querySelectorAll('[data-cc]').forEach(function (s) {
+      s.onchange = async function () {
+        if (!s.value) return;
+        var f = rows.find(function (r) { return r.id === s.dataset.cc; }), v = s.value.split('|');
+        try {
+          if (v[0] === 'noans') await q(sb.rpc('admin_close_followup', { p_id: f.id, p_outcome: 'no_answer', p_note: '' }));
+          else {
+            await q(sb.rpc('customer_feedback', { p_code: f.leads.code, p_phone_last4: f.leads.phone.slice(-4), p_trip_done: v[0], p_rating: v[1] ? +v[1] : null, p_comment: (prompt('What did the customer say? (optional)') || '') + ' [recorded by admin call]' }));
+            await q(sb.rpc('admin_close_followup', { p_id: f.id, p_outcome: 'customer_' + v[0], p_note: '' }));
+          }
+          toast('Recorded'); render(); counts();
+        } catch (err) { fail(err); }
+      };
+    });
+  }
+
+  // ---------- settings ----------
+  async function settings(m) {
+    var s = await q(sb.from('app_settings').select('*').eq('id', 1).single());
+    var F = [['partner_fee_per_km', 'Lead fee per km (₹)'], ['min_lead_fee', 'Minimum lead fee (₹)'], ['offer_minutes', 'Minutes partners get to accept'], ['contact_confirm_minutes', 'Minutes for partner to call the customer'], ['customer_check_hours', 'Hours after the trip to ask the customer'], ['low_balance_alert', 'Low wallet alert (₹)'], ['max_leads_per_phone_hour', 'Max requests per mobile per hour']];
+    m.innerHTML = '<div class="card"><h3 style="margin-top:0">Business rules</h3><form id="sf">' + F.map(function (f) { return '<label class="f">' + f[1] + '</label><input name="' + f[0] + '" type="number" step="any" value="' + esc(s[f[0]]) + '">'; }).join('') +
+      '<label class="row small" style="margin-top:10px"><input type="checkbox" name="auto_offer"' + (s.auto_offer ? ' checked' : '') + ' style="width:auto"> Send new leads with known km to matching partners automatically</label>' +
+      '<label class="row small"><input type="checkbox" name="true_up"' + (s.true_up ? ' checked' : '') + ' style="width:auto"> Adjust the lead fee to the actual km after the trip</label><button class="btn p" style="margin-top:12px">Save</button></form></div>' +
+      '<div class="card small muted">Partner page: <a href="/partners.html" target="_blank">/partners.html</a> · Partner portal: <a href="/partner/" target="_blank">/partner/</a> · Customer feedback: <a href="/trip.html" target="_blank">/trip.html</a></div>';
+    document.getElementById('sf').onsubmit = async function (e) {
+      e.preventDefault(); var fd = new FormData(e.target), up = { auto_offer: fd.has('auto_offer'), true_up: fd.has('true_up'), updated_at: new Date().toISOString() };
+      F.forEach(function (f) { up[f[0]] = +fd.get(f[0]); });
+      try { await q(sb.from('app_settings').update(up).eq('id', 1)); toast('Saved'); } catch (err) { fail(err); }
+    };
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

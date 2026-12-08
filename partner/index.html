@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b3d91">
+<title>Baste Travels Partner</title>
+<link rel="icon" href="/assets/img/favicon.ico">
+<link rel="stylesheet" href="/assets/css/panel.css">
+</head>
+<body>
+<div id="app"></div>
+<div class="drawer" id="drawer"><div class="in" id="drawerIn"></div></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/assets/js/config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var sb = supabase.createClient(BT_CONFIG.supabaseUrl, BT_CONFIG.supabaseKey);
+  var app = document.getElementById('app'), drawer = document.getElementById('drawer'), dIn = document.getElementById('drawerIn');
+  var tab = 'offers', me = null, poll = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rs(n) { return n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN'); }
+  function dt(s) { return s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'; }
+  function d(s) { return s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Date to confirm'; }
+  function veh(v) { return { '5': '5-seater', '7': '7-seater', tempo: 'Tempo Traveller', any: 'Any car' }[v] || v || '—'; }
+  function tag(s) { return '<span class="tag ' + esc(s) + '">' + esc(String(s || '').replace(/_/g, ' ')) + '</span>'; }
+  function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 4000); }
+  function fail(e) { toast((e && e.message) || 'Something went wrong'); }
+  async function q(p) { var r = await p; if (r.error) throw r.error; return r.data; }
+  function openDrawer(h) { dIn.innerHTML = '<div class="row" style="justify-content:flex-end"><button class="btn sm" data-close>Close ✕</button></div>' + h; drawer.classList.add('on'); }
+  function closeDrawer() { drawer.classList.remove('on'); }
+  drawer.addEventListener('click', function (e) { if (e.target === drawer || e.target.hasAttribute('data-close')) closeDrawer(); });
+
+  async function boot() {
+    var s = (await sb.auth.getSession()).data.session;
+    if (!s) return login();
+    me = (await sb.rpc('partner_me')).data;
+    if (!me) { app.innerHTML = '<div class="login card"><h2>No partner account</h2><p>This login is not linked to a partner. Call Baste Travels.</p><button class="btn" id="out">Sign out</button></div>'; document.getElementById('out').onclick = out; return; }
+    if (me.status !== 'approved') { app.innerHTML = '<div class="login card"><h2>Account ' + esc(me.status) + '</h2><p>Your partner account is not active right now. Please contact Baste Travels on <a href="https://wa.me/917507958364">WhatsApp</a>.</p><button class="btn" id="out">Sign out</button></div>'; document.getElementById('out').onclick = out; return; }
+    shell();
+  }
+  async function out() { await sb.auth.signOut(); location.reload(); }
+  function login() {
+    app.innerHTML = '<div class="login card"><h2>Partner login</h2><p class="muted small">Baste Travels partners: sign in with your mobile number and the password the team sent you.</p><form id="lf"><label class="f">Mobile number</label><input id="lm" type="tel" inputmode="numeric" autocomplete="username" required><label class="f">Password</label><input id="lp" type="password" autocomplete="current-password" required><button class="btn p" style="margin-top:12px;width:100%;justify-content:center">Sign in</button><div id="le"></div></form>' +
+      '<p class="small muted" style="margin-top:14px">Not a partner yet? <a href="/partners.html">Apply here</a>. Forgot password? <a href="https://wa.me/917507958364?text=' + encodeURIComponent('Hi Baste Travels, I need my partner password reset') + '">WhatsApp us</a>.</p></div>';
+    document.getElementById('lf').onsubmit = async function (e) {
+      e.preventDefault();
+      var m = document.getElementById('lm').value.replace(/\D/g, '').slice(-10);
+      var r = await sb.auth.signInWithPassword({ email: m + '@partner.bastetravels.com', password: document.getElementById('lp').value });
+      if (r.error) { document.getElementById('le').innerHTML = '<div class="msg">Mobile number or password is wrong.</div>'; return; }
+      boot();
+    };
+  }
+
+  function shell() {
+    app.innerHTML = '<div class="top"><b>' + esc(me.business_name || me.owner_name) + '</b><span class="small" style="opacity:.8">' + esc(me.code) + '</span><span class="sp"></span><span id="bal" class="small"></span></div>' +
+      '<nav class="tabs" id="tabs">' + [['offers', 'New trips'], ['trips', 'My trips'], ['wallet', 'Wallet'], ['cars', 'My cars'], ['account', 'Account']].map(function (t) {
+        return '<button data-tab="' + t[0] + '">' + t[1] + (t[0] === 'offers' ? '<span class="n" id="n-offers" hidden></span>' : '') + '</button>'; }).join('') + '</nav><main id="main"></main>';
+    document.getElementById('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } };
+    head(); render();
+    poll = setInterval(function () { head(); if (tab === 'offers' && !drawer.classList.contains('on')) render(); }, 30000);
+  }
+  async function head() {
+    try {
+      me = await q(sb.rpc('partner_me'));
+      document.getElementById('bal').textContent = 'Wallet ' + rs(me.wallet_balance);
+      var n = document.getElementById('n-offers'); n.hidden = !me.open_offers; n.textContent = me.open_offers;
+      document.title = (me.open_offers ? '(' + me.open_offers + ') ' : '') + 'Baste Travels Partner';
+    } catch (e) { /* ignore */ }
+  }
+  function render() {
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+    var m = document.getElementById('main');
+    ({ offers: offers, trips: trips, wallet: wallet, cars: cars, account: account })[tab](m).catch(fail);
+  }
+
+  // ---------- new trips ----------
+  async function offers(m) {
+    var rows = await q(sb.rpc('partner_offers'));
+    m.innerHTML = '<p class="muted small">New trip requests for your cars. Customer name and number appear after you accept. Lead fee is ' + rs(me.fee_per_km) + ' per km and is taken from your wallet only when you accept. First partner to accept gets the trip.</p>' +
+      (rows.map(function (o) {
+        var mins = Math.max(0, Math.round((new Date(o.expires_at) - Date.now()) / 60000));
+        return '<div class="card offer"><div class="row"><span class="big">' + esc(o.pickup) + ' → ' + esc(o.dropoff) + '</span></div>' +
+          '<div class="kv" style="margin:10px 0"><div>When</div><div>' + d(o.travel_date) + ' ' + esc(o.travel_time || '') + '</div><div>Trip</div><div>' + esc(o.trip_type || '—') + ' · ' + veh(o.vehicle) + (o.passengers ? ' · ' + o.passengers + ' people' : '') + '</div>' +
+          '<div>Distance</div><div>' + esc(o.distance_km) + ' km' + (o.est_fare ? ' · customer quoted about ' + rs(o.est_fare) : '') + '</div><div>Lead fee</div><div><b>' + rs(o.fee_amount) + '</b></div><div>Offer ends</div><div>in ' + mins + ' min</div></div>' +
+          '<div class="row"><button class="btn g" data-acc="' + o.offer_id + '" data-fee="' + o.fee_amount + '">Accept trip</button><button class="btn" data-dec="' + o.offer_id + '">Not for me</button></div></div>';
+      }).join('') || '<div class="card empty">No new trips right now. This page refreshes by itself.<br><span class="small">Keep your wallet topped up so you receive every matching trip.</span></div>');
+    m.onclick = async function (e) {
+      var a = e.target.closest('[data-acc]'), dcl = e.target.closest('[data-dec]');
+      if (a) {
+        if (Number(me.wallet_balance) < Number(a.dataset.fee)) { toast('Wallet ' + rs(me.wallet_balance) + ' is less than the ' + rs(a.dataset.fee) + ' fee. Top up first.'); tab = 'wallet'; return render(); }
+        if (!confirm('Accept this trip? ' + rs(a.dataset.fee) + ' will be taken from your wallet.')) return;
+        a.disabled = true;
+        try { var t = await q(sb.rpc('accept_offer', { p_offer: a.dataset.acc })); head(); tab = 'trips'; render(); toast('Trip is yours. Call the customer now.'); if (t && t.lead_code) setTimeout(function () { var x = tripCache.find(function (r) { return r.lead_code === t.lead_code; }); if (x) tripDrawer(x.lead_id); }, 900); }
+        catch (err) { a.disabled = false; fail(err); render(); }
+      }
+      if (dcl) { try { await q(sb.rpc('decline_offer', { p_offer: dcl.dataset.dec, p_reason: '' })); render(); head(); } catch (err) { fail(err); } }
+    };
+  }
+
+  // ---------- my trips ----------
+  var tripCache = [];
+  async function trips(m) {
+    tripCache = await q(sb.rpc('partner_trips'));
+    var act = tripCache.filter(function (t) { return t.status === 'assigned' || t.status === 'contacted'; }), rest = tripCache.filter(function (t) { return act.indexOf(t) < 0; });
+    var card = function (t) {
+      return '<div class="card click" data-t="' + t.lead_id + '" style="cursor:pointer"><div class="row"><b>' + esc(t.pickup) + ' → ' + esc(t.dropoff) + '</b>' + tag(t.status) + '</div><div class="small muted">' + esc(t.lead_code) + ' · ' + d(t.travel_date) + ' ' + esc(t.travel_time || '') + ' · ' + veh(t.vehicle) + ' · ' + esc(t.distance_km || '') + ' km · fee ' + rs(t.fee_amount) + '</div>' +
+        (t.status === 'assigned' ? '<div class="msg" style="margin-bottom:0">Call the customer now and tap “I called the customer”.</div>' : '') + '</div>';
+    };
+    m.innerHTML = '<h3>Active</h3>' + (act.map(card).join('') || '<div class="card empty">No active trips.</div>') + (rest.length ? '<h3>Past</h3>' + rest.map(card).join('') : '');
+    m.onclick = function (e) { var c = e.target.closest('[data-t]'); if (c) tripDrawer(c.dataset.t); };
+  }
+  async function tripDrawer(id) {
+    if (!tripCache.some(function (x) { return x.lead_id === id; })) tripCache = await q(sb.rpc('partner_trips'));
+    var t = tripCache.find(function (x) { return x.lead_id === id; }); if (!t) return;
+    var live = t.status === 'assigned' || t.status === 'contacted';
+    var h = '<h2>' + esc(t.pickup) + ' → ' + esc(t.dropoff) + '</h2><p>' + tag(t.status) + ' <span class="muted">' + esc(t.lead_code) + '</span></p>' +
+      '<div class="card kv"><div>Customer</div><div><b>' + esc(t.name || 'Customer') + '</b></div><div>Mobile</div><div><a href="tel:+91' + esc(t.phone) + '">' + esc(t.phone) + '</a></div>' +
+      '<div>When</div><div>' + d(t.travel_date) + ' ' + esc(t.travel_time || '') + '</div><div>Trip</div><div>' + esc(t.trip_type || '—') + ' · ' + veh(t.vehicle) + (t.passengers ? ' · ' + t.passengers + ' people' : '') + '</div>' +
+      '<div>Distance</div><div>' + esc(t.distance_km || '—') + ' km</div><div>Lead fee paid</div><div>' + rs(t.fee_amount) + '</div><div>Note</div><div>' + esc(t.message || '—') + '</div>' + (t.final_km ? '<div>Actual km</div><div>' + t.final_km + '</div>' : '') + '</div>';
+    if (live) {
+      h += '<div class="card row"><a class="btn g" href="tel:+91' + esc(t.phone) + '">Call customer</a><a class="btn" target="_blank" href="https://wa.me/91' + esc(t.phone) + '?text=' + encodeURIComponent('Namaste ' + (t.name || '') + ', I am your Baste Travels driver partner for trip ' + t.lead_code + ' (' + t.pickup + ' → ' + t.dropoff + ').') + '">WhatsApp customer</a></div>' +
+        '<div class="card"><p class="small muted">Rate for the customer: as quoted on bastetravels.com (per km, 300 km minimum, tolls and parking extra).</p>' +
+        (t.status === 'assigned' ? '<button class="btn p" id="tc" style="width:100%;justify-content:center">I called the customer</button>' : '') +
+        '<label class="f">Trip finished? Total km driven</label><div class="row"><input id="tk" type="number" min="1" max="5000" placeholder="e.g. ' + esc(t.distance_km || 300) + '" style="flex:1"><button class="btn g" id="td">Mark completed</button></div><p class="small muted">The lead fee is adjusted to the actual km.</p>' +
+        '<hr style="border:0;border-top:1px solid var(--line)"><label class="f">Customer cancelled?</label><div class="row"><input id="tn" placeholder="What happened" style="flex:1"><button class="btn d" id="tx">Report cancellation</button></div><p class="small muted">We confirm with the customer and refund your lead fee if the trip did not happen.</p></div>';
+    }
+    openDrawer(h);
+    var upd = async function (action, km, note) { try { await q(sb.rpc('partner_update_trip', { p_lead: id, p_action: action, p_final_km: km, p_note: note })); toast('Updated'); closeDrawer(); head(); render(); } catch (e) { fail(e); } };
+    var tc = document.getElementById('tc'); if (tc) tc.onclick = function () { upd('contacted', null, ''); };
+    var td = document.getElementById('td'); if (td) td.onclick = function () { var k = parseInt(document.getElementById('tk').value, 10); if (!k) return toast('Enter total km driven'); if (confirm('Trip completed with ' + k + ' km?')) upd('completed', k, ''); };
+    var tx = document.getElementById('tx'); if (tx) tx.onclick = function () { var n = document.getElementById('tn').value.trim(); if (!n) return toast('Tell us what happened'); if (confirm('Report that the customer cancelled?')) upd('cancel', null, n); };
+  }
+
+  // ---------- wallet ----------
+  async function wallet(m) {
+    var led = await q(sb.from('wallet_ledger').select('*').order('created_at', { ascending: false }).limit(100));
+    m.innerHTML = '<div class="card"><div class="muted small">Wallet balance</div><div class="big" style="font-size:30px">' + rs(me.wallet_balance) + '</div><p class="small muted">Lead fee: ' + rs(me.fee_per_km) + ' per km, only for trips you accept. Trips are offered only when your balance covers the fee.</p>' +
+      '<label class="f">Add money</label><div class="row">' + [1000, 2000, 5000].map(function (a) { return '<button class="btn" data-amt="' + a + '">' + rs(a) + '</button>'; }).join('') + '<input id="ta" type="number" min="500" max="100000" placeholder="Other amount" style="flex:1;min-width:120px"><button class="btn p" id="tp">Pay online</button></div><div id="tm"></div></div>' +
+      '<div class="card"><h3 style="margin-top:0">Transactions</h3><table>' + (led.map(function (x) { return '<tr><td class="small">' + dt(x.created_at) + '</td><td>' + tag(x.kind) + '<div class="small muted">' + esc([x.reference, x.note].filter(Boolean).join(' · ')) + '</div></td><td style="text-align:right;color:' + (x.amount < 0 ? 'var(--bad)' : 'var(--ok)') + '">' + (x.amount > 0 ? '+' : '') + rs(x.amount) + '<div class="small muted">' + rs(x.balance_after) + '</div></td></tr>'; }).join('') || '<tr><td class="muted">No transactions yet.</td></tr>') + '</table></div>';
+    m.querySelectorAll('[data-amt]').forEach(function (b) { b.onclick = function () { document.getElementById('ta').value = b.dataset.amt; }; });
+    document.getElementById('tp').onclick = topup;
+  }
+  function loadRzp() { return new Promise(function (ok, no) { if (window.Razorpay) return ok(); var s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  async function topup() {
+    var amt = parseInt(document.getElementById('ta').value, 10), tm = document.getElementById('tm');
+    if (!(amt >= 500 && amt <= 100000)) return toast('Enter an amount between ₹500 and ₹1,00,000');
+    tm.innerHTML = '<p class="small muted">Opening payment…</p>';
+    var r = await sb.functions.invoke('wallet-topup', { body: { amount: amt } });
+    var data = r.data;
+    if (r.error) { try { data = await r.error.context.json(); } catch (e) { data = { error: r.error.message }; } }
+    if (!data || data.error) { tm.innerHTML = '<div class="msg">' + esc(data && data.error) + '</div>'; return; }
+    try { await loadRzp(); } catch (e) { tm.innerHTML = '<div class="msg">Could not load the payment page. Check your internet.</div>'; return; }
+    new Razorpay({
+      key: data.key_id, order_id: data.order_id, amount: data.amount, currency: 'INR', name: 'Baste Travels', description: 'Partner wallet top-up ' + data.partner_code,
+      prefill: { contact: me.phone }, theme: { color: '#0b3d91' },
+      handler: function () { tm.innerHTML = '<div class="msg ok">Payment received. Your wallet updates in a few seconds.</div>'; var n = 0, iv = setInterval(async function () { await head(); if (++n > 10 || tab !== 'wallet') { clearInterval(iv); } render(); }, 3000); },
+      modal: { ondismiss: function () { tm.innerHTML = ''; } }
+    }).open();
+  }
+
+  // ---------- cars ----------
+  async function cars(m) {
+    var rows = await q(sb.from('partner_vehicles').select('*').order('created_at'));
+    m.innerHTML = '<div class="card"><h3 style="margin-top:0">My cars</h3>' + (rows.map(function (v) { return '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>' + esc(v.reg_no) + '</b> ' + esc(veh(v.category)) + ' · ' + esc(v.model || '') + '<span class="small muted">permit ' + esc(v.permit_valid_till || '—') + ' · insurance ' + esc(v.insurance_valid_till || '—') + '</span><span style="flex:1"></span><button class="btn sm d" data-del="' + v.id + '">Remove</button></div>'; }).join('') || '<p class="muted">No cars added yet.</p>') + '</div>' +
+      '<div class="card"><h3 style="margin-top:0">Add a car</h3><form id="vf"><label class="f">Type</label><select name="category"><option value="5">5-seater</option><option value="7">7-seater</option><option value="tempo">Tempo Traveller</option></select><label class="f">Model</label><input name="model" placeholder="e.g. Dzire, Ertiga, Innova Crysta"><label class="f">Registration number</label><input name="reg_no" required placeholder="MH12AB1234"><div class="row"><div style="flex:1"><label class="f">Permit valid till</label><input name="permit_valid_till" type="date"></div><div style="flex:1"><label class="f">Insurance valid till</label><input name="insurance_valid_till" type="date"></div></div><button class="btn p" style="margin-top:12px">Add car</button></form></div>';
+    document.getElementById('vf').onsubmit = async function (e) {
+      e.preventDefault(); var f = Object.fromEntries(new FormData(e.target)); f.partner_id = me.id; f.reg_no = f.reg_no.toUpperCase().replace(/\s/g, '');
+      ['permit_valid_till', 'insurance_valid_till'].forEach(function (k) { if (!f[k]) f[k] = null; });
+      try { await q(sb.from('partner_vehicles').insert(f)); toast('Car added'); render(); } catch (err) { fail(err); }
+    };
+    m.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = async function () { if (!confirm('Remove this car?')) return; try { await q(sb.from('partner_vehicles').delete().eq('id', b.dataset.del)); render(); } catch (err) { fail(err); } }; });
+  }
+
+  // ---------- account ----------
+  async function account(m) {
+    m.innerHTML = '<div class="card kv"><div>Partner ID</div><div>' + esc(me.code) + '</div><div>Name</div><div>' + esc(me.owner_name) + '</div><div>Mobile</div><div>' + esc(me.phone) + '</div><div>Trips done</div><div>' + esc(me.trips_completed) + '</div><div>Rating</div><div>' + (me.rating ? esc(me.rating) + '★' : 'No ratings yet') + '</div></div>' +
+      '<div class="card"><h3 style="margin-top:0">Change password</h3><form id="pf"><input id="np" type="password" minlength="8" required placeholder="New password (8+ characters)" autocomplete="new-password"><button class="btn p" style="margin-top:10px">Save password</button></form></div>' +
+      '<div class="card small muted">Rules: call every customer within 30 minutes of accepting, charge the Baste Travels rate, and mark every trip completed with the km driven. Customers are asked to confirm every trip. <a href="/driver-code-of-conduct.html">Driver code of conduct</a></div>' +
+      '<button class="btn d" id="out">Sign out</button>';
+    document.getElementById('out').onclick = out;
+    document.getElementById('pf').onsubmit = async function (e) { e.preventDefault(); var r = await sb.auth.updateUser({ password: document.getElementById('np').value }); if (r.error) fail(r.error); else { toast('Password changed'); e.target.reset(); } };
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
