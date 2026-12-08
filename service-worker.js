@@ -1,5 +1,5 @@
 /* Baste Travels Service Worker — v2026.2 */
-const CACHE = 'baste-travels-v2026-12-premium';
+const CACHE = 'baste-travels-v2026-12-ads';
 const STATIC = [
   '/',
   '/index.html',
