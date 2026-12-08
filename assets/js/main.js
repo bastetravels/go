@@ -5,22 +5,31 @@
 (function() {
   'use strict';
 
-  // ─── Analytics (GA4) ───
-  // Set GA4_ID to the property's Measurement ID (G-XXXXXXXXXX) to start sending data.
-  // Until then events are only pushed to window.dataLayer, so nothing breaks.
+  // ─── Analytics (GA4) + Google Ads conversion tracking ───
+  // GA4_ID: set the property's Measurement ID (G-XXXXXXXXXX) to also send analytics.
+  // ADS_ID / ADS_LEAD: Google Ads account 547-411-8701, conversion "Website lead (form or WhatsApp)".
+  // A lead = quote form sent, WhatsApp tapped or call tapped. Google counts one per ad click.
   const GA4_ID = '';
+  const ADS_ID = 'AW-18615210156';
+  const ADS_LEAD = 'AW-18615210156/jUD6CI_hyccdEKyhtqxF';
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
-  if (GA4_ID) {
-    const s = document.createElement('script');
-    s.async = true;
-    s.src = `https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`;
-    document.head.appendChild(s);
-    gtag('js', new Date());
-    gtag('config', GA4_ID);
-  }
+  window.gtag = window.gtag || gtag;
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = `https://www.googletagmanager.com/gtag/js?id=${GA4_ID || ADS_ID}`;
+  document.head.appendChild(s);
+  gtag('js', new Date());
+  gtag('config', ADS_ID);
+  if (GA4_ID) gtag('config', GA4_ID);
   const track = (name, params = {}) => {
     gtag('event', name, Object.assign({ page_title: document.title, page_path: location.pathname }, params));
+  };
+  let leadSent = false;
+  const adsLead = (how) => {
+    if (leadSent || /^\/(partners|trip)\.html/.test(location.pathname)) return; // one per page view; partner sign-ups and trip feedback are not customer leads
+    leadSent = true;
+    gtag('event', 'conversion', { send_to: ADS_LEAD, value: 300, currency: 'INR', transport_type: 'beacon', lead_channel: how });
   };
   const ctaLocation = (el) => {
     const zone = el.closest('header, .mobile-drawer, .hero, .page-hero, .route-hero, .assure, .sticky-bar, .float-cta, .cta-section, footer, form');
@@ -31,13 +40,14 @@
     const a = e.target.closest('a[href]');
     if (!a) return;
     const href = a.getAttribute('href');
-    if (/wa\.me|api\.whatsapp\.com/.test(href)) track('whatsapp_click', { cta_location: ctaLocation(a) });
-    else if (href.startsWith('tel:')) track('call_click', { cta_location: ctaLocation(a) });
+    if (/wa\.me|api\.whatsapp\.com/.test(href)) { track('whatsapp_click', { cta_location: ctaLocation(a) }); adsLead('whatsapp'); }
+    else if (href.startsWith('tel:')) { track('call_click', { cta_location: ctaLocation(a) }); adsLead('call'); }
     else if (/(^|\/)pay\.html|razorpay\.me/.test(href)) track('pay_click', { cta_location: ctaLocation(a) });
   });
   document.addEventListener('submit', (e) => {
     const form = e.target;
     const val = (id) => (form.querySelector(`#${id}`) || {}).value || '';
+    adsLead('form');
     if (form.id === 'quickBookForm') track('quote_form_submit', { trip_type: val('qb-type'), from: val('qb-from'), to: val('qb-to') });
     else track('quote_form_submit', { form_name: form.id || form.dataset.waForm || 'form' });
   }, true);
