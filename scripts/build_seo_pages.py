@@ -212,9 +212,10 @@ def area_page(a):
 def route_page(r):
     name, km, url = r['name'], r['km'], f"{SITE}/pune-to-{r['slug']}-cab.html"
     f5, f7 = one_way(km)
-    round_km = km * 2
-    rt5, rt7 = max(round_km, MIN_KM) * R5, max(round_km, MIN_KM) * R7
     is_tour = r.get('round')
+    # A circuit's km already is the whole trip; a normal route doubles for the return.
+    round_km = km if is_tour else km * 2
+    rt5, rt7 = max(round_km, MIN_KM) * R5, max(round_km, MIN_KM) * R7
     heading = r.get('title', f'Pune to {name} Cab')
     title = (f'{heading} | {inr(rt5 if is_tour else f5)} onwards | Baste Travels')
     desc = (f'{heading} with a verified driver. ~{km} km, {r["time"]}, ₹{R5}/km (5-seater) / ₹{R7}/km (7-seater), tolls and parking extra. Book 24×7 on WhatsApp +91 75079 58364.')
