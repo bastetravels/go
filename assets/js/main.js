@@ -42,6 +42,49 @@
     else track('quote_form_submit', { form_name: form.id || form.dataset.waForm || 'form' });
   }, true);
 
+
+  // ─── Lead capture (Supabase) ───
+  // Every form saves the request with a reference code BEFORE WhatsApp opens, so no lead is ever lost,
+  // even if the customer never presses Send. Saving runs in the background (keepalive) so WhatsApp
+  // opens instantly and pop-up blockers never interfere.
+  const CFG = window.BT_CONFIG || {
+    supabaseUrl: 'https://dkzydorfhberrecvpzqs.supabase.co',
+    supabaseKey: 'sb_publishable_A2OKl5zlpXkIW5RBNwcQXw_eZl39Nns',
+  };
+  const newLeadCode = () => {
+    const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const b = new Uint8Array(6);
+    (window.crypto || window.msCrypto).getRandomValues(b);
+    return 'BT' + Array.from(b, (x) => a[x % a.length]).join('');
+  };
+  const utm = (() => {
+    const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'fbclid'];
+    let stored = {};
+    try { stored = JSON.parse(sessionStorage.getItem('bt_utm') || '{}'); } catch (_e) { stored = {}; }
+    const q = new URLSearchParams(location.search);
+    const fresh = {};
+    keys.forEach((k) => { if (q.get(k)) fresh[k] = q.get(k).slice(0, 100); });
+    if (Object.keys(fresh).length) {
+      fresh.landing = location.pathname;
+      try { sessionStorage.setItem('bt_utm', JSON.stringify(fresh)); } catch (_e) { /* private mode */ }
+      return fresh;
+    }
+    if (document.referrer && !document.referrer.includes(location.host)) stored.referrer = stored.referrer || document.referrer.slice(0, 200);
+    return stored;
+  })();
+  const saveLead = (data) => {
+    const body = JSON.stringify({ p: Object.assign({ source_page: location.pathname, utm }, data) });
+    try {
+      fetch(`${CFG.supabaseUrl}/rest/v1/rpc/submit_lead`, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: `Bearer ${CFG.supabaseKey}` },
+        body,
+      }).then((r) => { if (r.ok) track('lead_saved', { form: data.source_form || 'form' }); }).catch(() => {});
+    } catch (_e) { /* never block the WhatsApp hand-off */ }
+  };
+  const digits10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+
   // ─── Sticky header shadow ───
   const header = document.querySelector('header');
   if (header) {
@@ -157,8 +200,10 @@
     qbForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const value = (selector) => qbForm.querySelector(selector)?.value || '';
+      const code = newLeadCode();
       const lines = [
         "Hi Baste Travels, I'd like to book a cab.",
+        `Ref: ${code}`,
         '',
         `Name: ${value('#qb-name')}`,
         `Phone: ${value('#qb-phone')}`,
@@ -181,6 +226,19 @@
         lines.push('Tolls and parking are excluded and charged separately as actuals.');
       }
 
+      saveLead({
+        code,
+        source_form: 'quick_book',
+        name: value('#qb-name'),
+        phone: digits10(value('#qb-phone')),
+        trip_type: value('#qb-type'),
+        pickup: value('#qb-from'),
+        dropoff: value('#qb-to'),
+        travel_date: value('#qb-date'),
+        vehicle: vehicleInput ? vehicleInput.value : '',
+        distance_km: distanceInput ? distanceInput.value : '',
+        est_fare: estimate ? String(estimate.amount) : '',
+      });
       window.open(`https://wa.me/917507958364?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
     });
   }
@@ -195,7 +253,9 @@
       const email = (document.getElementById('cf-email') || {}).value || '';
       const msg = (document.getElementById('cf-msg') || {}).value || '';
 
-      const text = `Hi Baste Travels,%0A%0A` +
+      const code = newLeadCode();
+      saveLead({ code, source_form: 'contact', name, phone: digits10(phone), email, message: msg });
+      const text = `Hi Baste Travels,%0ARef: ${code}%0A%0A` +
                    `Name: ${encodeURIComponent(name)}%0A` +
                    `Phone: ${encodeURIComponent(phone)}%0A` +
                    `Email: ${encodeURIComponent(email)}%0A%0A` +
@@ -218,10 +278,24 @@
   document.querySelectorAll('form[data-wa-form]').forEach((form) => {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const lines = [`Hi Baste Travels, ${form.dataset.waForm}`, ''];
+      const code = newLeadCode();
+      const lines = [`Hi Baste Travels, ${form.dataset.waForm}`, `Ref: ${code}`, ''];
+      const lead = { code, source_form: (form.id || 'wa_form').slice(0, 60), trip_type: form.dataset.waForm.slice(0, 60) };
+      const extra = [];
       form.querySelectorAll('[data-wa-label]').forEach((field) => {
-        if (field.value) lines.push(`${field.dataset.waLabel}: ${field.value}`);
+        if (!field.value) return;
+        lines.push(`${field.dataset.waLabel}: ${field.value}`);
+        const label = field.dataset.waLabel.toLowerCase();
+        if (label === 'phone') lead.phone = digits10(field.value);
+        else if (label === 'name' || label === 'your name') lead.name = field.value;
+        else if (label === 'pickup' || label === 'office location') lead.pickup = field.value;
+        else if (label === 'drop') lead.dropoff = field.value;
+        else if (label === 'date' || label === 'start date') lead.travel_date = field.value;
+        else if (label === 'passengers') lead.passengers = field.value;
+        else extra.push(`${field.dataset.waLabel}: ${field.value}`);
       });
+      if (extra.length) lead.message = extra.join('\n');
+      if (lead.phone) saveLead(lead);
       window.open(`https://wa.me/917507958364?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
     });
   });

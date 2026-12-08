@@ -1,0 +1,57 @@
+/* Baste Travels: admin panel + partner portal */
+:root{--bg:#f5f6f8;--card:#fff;--ink:#14161a;--muted:#667085;--line:#e4e7ec;--brand:#0b3d91;--brand2:#f5a524;--ok:#0f9d58;--warn:#b54708;--bad:#d92d20;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:var(--brand)}
+button,input,select,textarea{font:inherit}
+.top{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.top b{font-size:16px;letter-spacing:.2px}
+.top .sp{flex:1}
+.top button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 10px;cursor:pointer}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);padding:0 12px}
+nav.tabs button{border:0;background:none;padding:12px 12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+nav.tabs button.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+nav.tabs .n{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;margin-left:4px;text-align:center}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.kpi .v{font-size:24px;font-weight:700}
+.kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-flex;gap:6px;align-items:center}
+.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.g{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.d{color:var(--bad);border-color:#fecdca}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{padding:5px 9px;font-size:13px}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;width:100%}
+label.f{display:block;font-size:12px;color:var(--muted);margin:8px 0 4px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+tr.click{cursor:pointer}tr.click:hover{background:#f9fafb}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;background:#eef2f6;color:#344054;white-space:nowrap}
+.tag.new,.tag.offered,.tag.pending{background:#fef0c7;color:#93370d}
+.tag.unassigned,.tag.cancel_requested,.tag.flag{background:#fee4e2;color:#b42318}
+.tag.assigned,.tag.contacted,.tag.approved{background:#d1e9ff;color:#175cd3}
+.tag.completed{background:#d1fadf;color:#05603a}
+.tag.cancelled,.tag.lost,.tag.spam,.tag.suspended,.tag.rejected{background:#f2f4f7;color:#667085}
+.muted{color:var(--muted)}.small{font-size:13px}
+.drawer{position:fixed;inset:0;background:rgba(16,24,40,.45);display:none;z-index:20}
+.drawer.on{display:block}
+.drawer .in{position:absolute;right:0;top:0;bottom:0;width:min(640px,100%);background:var(--bg);overflow:auto;padding:16px}
+.drawer h2{margin:0 0 4px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 10px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.tl small{color:var(--muted);display:block}
+.login{max-width:380px;margin:10vh auto}
+.msg{padding:10px 12px;border-radius:8px;background:#fff6ed;color:#93370d;margin:8px 0;font-size:14px}
+.msg.ok{background:#ecfdf3;color:#05603a}
+.secret{font:600 18px ui-monospace,monospace;background:#101828;color:#fff;padding:10px 12px;border-radius:8px;user-select:all}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.offer{border-left:4px solid var(--brand2)}
+.big{font-size:20px;font-weight:700}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101828;color:#fff;padding:10px 14px;border-radius:10px;z-index:50;display:none;max-width:90%}
+@media (max-width:640px){.hide-m{display:none}.kv{grid-template-columns:100px 1fr}main{padding:12px}}
