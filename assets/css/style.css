@@ -1546,3 +1546,4 @@ p, li { text-wrap: pretty; }
 .btn { letter-spacing: -0.005em; }
 .float-btn::before { animation-duration: 3s; }
 @media (prefers-reduced-motion: reduce) { .float-btn::before { animation: none; } }
+.lp-related.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
