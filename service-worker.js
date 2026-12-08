@@ -1,5 +1,5 @@
 /* Baste Travels Service Worker — v2026.2 */
-const CACHE = 'baste-travels-v2026-pricing-config';
+const CACHE = 'baste-travels-v2026-12-premium';
 const STATIC = [
   '/',
   '/index.html',
@@ -16,7 +16,8 @@ const STATIC = [
   '/pricing.json',
   '/manifest.json',
   '/assets/img/android-chrome-192x192.png',
-  '/assets/img/logo-wordmark.png'
+  '/assets/img/logo-wordmark.png',
+  '/assets/img/icons.svg'
 ];
 
 self.addEventListener('install', (e) => {
