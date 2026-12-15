@@ -35,13 +35,17 @@ Deno.serve(async (req) => {
   const password = tempPassword();
 
   if (body.action === 'approve' || body.action === 'reset_password') {
-    let userId = p.user_id as string | null;
+    // One login per mobile number: reuse the login made by an earlier OTP sign-in (as a customer) if there is one.
+    const { data: ident } = await admin.from('phone_identities').select('user_id').eq('phone', p.phone).maybeSingle();
+    let userId = (p.user_id as string | null) ?? (ident?.user_id as string | undefined) ?? null;
     if (!userId) {
       const { data, error } = await admin.auth.admin.createUser({ email: loginEmail, password, email_confirm: true, user_metadata: { partner_id: p.id, role: 'partner' } });
       if (error) return json({ error: error.message }, 400);
       userId = data.user.id;
     } else {
-      const { error } = await admin.auth.admin.updateUserById(userId, { password });
+      const patch: Record<string, unknown> = { password };
+      if (!p.user_id) { patch.email = loginEmail; patch.email_confirm = true; }   // so the password login (<mobile>@partner…) works too
+      const { error } = await admin.auth.admin.updateUserById(userId, patch);
       if (error) return json({ error: error.message }, 400);
     }
     const patch: Record<string, unknown> = { user_id: userId };

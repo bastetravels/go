@@ -5,6 +5,7 @@ Disallow: /offline.html
 Disallow: /404.html
 Disallow: /admin/
 Disallow: /partner/
+Disallow: /account/
 Disallow: /trip.html
 
 Sitemap: https://bastetravels.com/sitemap.xml
