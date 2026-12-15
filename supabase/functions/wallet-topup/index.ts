@@ -27,15 +27,25 @@ Deno.serve(async (req) => {
 
   const { data: row, error } = await db.from('topup_orders').insert({ partner_id: p.id, amount }).select('id').single();
   if (error) return json({ error: error.message }, 400);
-  const rz = await fetch('https://api.razorpay.com/v1/orders', {
-    method: 'POST',
+  let rz: Response;
+  try {
+    rz = await fetch('https://api.razorpay.com/v1/orders', {
+    method: 'POST', signal: AbortSignal.timeout(15_000),
     headers: { 'Content-Type': 'application/json', Authorization: 'Basic ' + btoa(`${keyId}:${keySecret}`) },
     body: JSON.stringify({ amount: amount * 100, currency: 'INR', receipt: `topup_${row.id.slice(0, 30)}`, notes: { partner: p.code, topup_id: row.id } }),
-  });
-  const order = await rz.json();
-  if (!rz.ok || !order.id) {
+    });
+  } catch (e) {
+    console.error('wallet-topup: Razorpay not reachable:', e instanceof Error ? e.name : e);
     await db.from('topup_orders').update({ status: 'failed' }).eq('id', row.id);
-    return json({ error: 'Razorpay could not create the payment. Try again.' }, 502);
+    return json({ error: 'Razorpay is not reachable right now. Please try again in a minute.' }, 504);
+  }
+  const order = await rz.json().catch(() => ({}));
+  if (!rz.ok || !order.id) {
+    // Razorpay's own reason (e.g. "Authentication failed" = wrong key pair). Never logs the keys.
+    const reason = `${rz.status} ${order?.error?.code || ''} ${order?.error?.description || ''}`.trim().slice(0, 200);
+    console.error('wallet-topup: Razorpay refused the order:', reason, 'key mode:', keyId.startsWith('rzp_live_') ? 'live' : keyId.startsWith('rzp_test_') ? 'test' : 'unknown');
+    await db.from('topup_orders').update({ status: 'failed' }).eq('id', row.id);
+    return json({ error: rz.status === 401 ? 'Online top-up is not available right now. Please pay by UPI; the team will credit your wallet.' : 'Razorpay could not create the payment. Try again.' }, 502);
   }
   await db.from('topup_orders').update({ razorpay_order_id: order.id }).eq('id', row.id);
   return json({ key_id: keyId, order_id: order.id, amount: order.amount, currency: 'INR', partner_code: p.code });

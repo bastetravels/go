@@ -1,0 +1,12 @@
+{
+  "name": "baste-travels-browser-tests",
+  "private": true,
+  "description": "Headless checks of the website with the Supabase backend mocked. No real data is touched.",
+  "scripts": {
+    "test": "node e2e.cjs && node admincheck.cjs && node sweep.cjs"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.45.4",
+    "playwright": "1.49.1"
+  }
+}
