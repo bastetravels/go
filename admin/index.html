@@ -37,6 +37,7 @@
   function openDrawer(html) { dIn.innerHTML = '<div class="row" style="justify-content:flex-end"><button class="btn sm" data-close>Close ✕</button></div>' + html; drawer.classList.add('on'); }
   function closeDrawer() { drawer.classList.remove('on'); }
   drawer.addEventListener('click', function (e) { if (e.target === drawer || e.target.hasAttribute('data-close')) closeDrawer(); });
+  var feePerKm = 1;  // replaced at sign-in by app_settings.partner_fee_per_km
   function tripLink(code) { return SITE + '/trip.html?c=' + code; }
 
   // ---------- auth ----------
@@ -49,20 +50,18 @@
       document.getElementById('out').onclick = async function () { await sb.auth.signOut(); boot(); };
       return;
     }
-    me = s.user; shell();
+    me = s.user;
+    try { feePerKm = (await q(sb.from('app_settings').select('partner_fee_per_km').eq('id', 1).single())).partner_fee_per_km; } catch (e) { /* keep default */ }
+    shell();
   }
   function loginView() {
-    app.innerHTML = '<div class="login card"><h2>Baste Travels Admin</h2><form id="lf"><label class="f">Email</label><input id="le" type="email" autocomplete="username" required><label class="f">Password</label><input id="lp" type="password" autocomplete="current-password" required minlength="8"><div class="row" style="margin-top:12px"><button class="btn p">Sign in</button><button type="button" class="btn" id="su">Create login</button></div><div id="lm"></div></form></div>';
+    app.innerHTML = '<div class="login card"><h2>Baste Travels Admin</h2><form id="lf"><label class="f">Email</label><input id="le" type="email" autocomplete="username" required><label class="f">Password</label><input id="lp" type="password" autocomplete="current-password" required minlength="8"><div class="row" style="margin-top:12px"><button class="btn p">Sign in</button></div><div id="lm"></div></form></div>';
     var lm = document.getElementById('lm');
     document.getElementById('lf').onsubmit = async function (e) {
       e.preventDefault();
       var r = await sb.auth.signInWithPassword({ email: document.getElementById('le').value.trim(), password: document.getElementById('lp').value });
       if (r.error) { lm.innerHTML = '<div class="msg">' + esc(r.error.message) + '</div>'; return; }
       boot();
-    };
-    document.getElementById('su').onclick = async function () {
-      var r = await sb.auth.signUp({ email: document.getElementById('le').value.trim(), password: document.getElementById('lp').value });
-      lm.innerHTML = r.error ? '<div class="msg">' + esc(r.error.message) + '</div>' : '<div class="msg ok">Login created. If an email arrives, confirm it, then sign in. Your developer will then switch on admin access.</div>';
     };
   }
 
@@ -167,7 +166,7 @@
       '<label class="f">Admin notes</label><textarea name="admin_notes" rows="2">' + esc(l.admin_notes || '') + '</textarea><div class="row" style="margin-top:10px"><button class="btn p">Save</button>' +
       (['completed', 'cancelled', 'spam', 'lost'].indexOf(l.status) < 0 && !p ? '<button type="button" class="btn d" data-st="lost">Mark lost</button><button type="button" class="btn d" data-st="spam">Spam</button>' : '') + '</div></form></div>';
     if (open) {
-      h += '<div class="card offer"><h3 style="margin-top:0">Send to partners</h3><p class="small muted">Partners see route, date, car and km (no name or number) and the first to accept gets it. Fee = km × ₹1, taken from their wallet.</p>' +
+      h += '<div class="card offer"><h3 style="margin-top:0">Send to partners</h3><p class="small muted">Partners see route, date, car and km (no name or number) and the first to accept gets it. Fee = km × ₹' + esc(feePerKm) + ', taken from their wallet.</p>' +
         (ps.length ? ps.map(function (x) { var need = (l.distance_km || 0); return '<label class="row small" style="padding:4px 0"><input type="checkbox" name="op" value="' + x.id + '" style="width:auto"> ' + esc(pname(x)) + ' <span class="muted">' + esc(x.base_area || x.city || '') + ' · ' + esc((x.vehicle_types || []).map(veh).join(', ')) + ' · wallet ' + rs(x.wallet_balance) + (x.wallet_balance < need ? ' ⚠ low' : '') + '</span></label>'; }).join('') : '<p class="muted">No approved partners yet.</p>') +
         '<div class="row" style="margin-top:8px"><button class="btn p" id="offSel">Offer to selected</button><button class="btn" id="offAuto">Offer to all matching</button></div>' +
         '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><h4 style="margin:0 0 6px">Or assign directly</h4><div class="row"><select id="asP" style="flex:1">' + ps.map(function (x) { return '<option value="' + x.id + '">' + esc(pname(x)) + ' · ' + rs(x.wallet_balance) + '</option>'; }).join('') + '</select><label class="row small" style="width:auto"><input type="checkbox" id="asC" checked style="width:auto"> charge lead fee</label><button class="btn" id="asB">Assign</button></div></div>';
@@ -238,7 +237,7 @@
         var data = r.data || {};
         if (r.error || data.error) { var m = data.error; if (!m && r.error && r.error.context) { try { m = (await r.error.context.json()).error; } catch (e) { /* */ } } return fail({ message: m || (r.error && r.error.message) }); }
         if (data.temp_password) {
-          var txt = 'Namaste ' + p.owner_name + ', welcome to Baste Travels partners.\nPortal: ' + SITE + '/partner/\nMobile: ' + data.login_mobile + '\nPassword: ' + data.temp_password + '\nAdd wallet balance to start getting trips (₹1 per km, only for trips you accept).';
+          var txt = 'Namaste ' + p.owner_name + ', welcome to Baste Travels partners.\nPortal: ' + SITE + '/partner/\nMobile: ' + data.login_mobile + '\nPassword: ' + data.temp_password + '\nAdd wallet balance to start getting trips (₹' + feePerKm + ' per km, only for trips you accept).';
           document.getElementById('pw').innerHTML = '<div class="card"><b>Login ready.</b> This password is shown only once:<div class="secret" style="margin:8px 0">' + esc(data.temp_password) + '</div><a class="btn g" target="_blank" href="' + wa(p.phone, txt) + '">Send login on WhatsApp</a></div>';
           loadPartners(); counts();
         } else { toast('Done'); closeDrawer(); render(); counts(); }
@@ -318,12 +317,13 @@
     var F = [['partner_fee_per_km', 'Lead fee per km (₹)'], ['min_lead_fee', 'Minimum lead fee (₹)'], ['offer_minutes', 'Minutes partners get to accept'], ['contact_confirm_minutes', 'Minutes for partner to call the customer'], ['customer_check_hours', 'Hours after the trip to ask the customer'], ['low_balance_alert', 'Low wallet alert (₹)'], ['max_leads_per_phone_hour', 'Max requests per mobile per hour']];
     m.innerHTML = '<div class="card"><h3 style="margin-top:0">Business rules</h3><form id="sf">' + F.map(function (f) { return '<label class="f">' + f[1] + '</label><input name="' + f[0] + '" type="number" step="any" value="' + esc(s[f[0]]) + '">'; }).join('') +
       '<label class="row small" style="margin-top:10px"><input type="checkbox" name="auto_offer"' + (s.auto_offer ? ' checked' : '') + ' style="width:auto"> Send new leads with known km to matching partners automatically</label>' +
-      '<label class="row small"><input type="checkbox" name="true_up"' + (s.true_up ? ' checked' : '') + ' style="width:auto"> Adjust the lead fee to the actual km after the trip</label><button class="btn p" style="margin-top:12px">Save</button></form></div>' +
+      '<label class="row small"><input type="checkbox" name="true_up"' + (s.true_up ? ' checked' : '') + ' style="width:auto"> Adjust the lead fee to the actual km after the trip</label>' +
+      '<label class="row small"><input type="checkbox" name="allow_negative_wallet"' + (s.allow_negative_wallet ? ' checked' : '') + ' style="width:auto"> Allow admin charges to take a wallet below ₹0 (off = never)</label><button class="btn p" style="margin-top:12px">Save</button></form></div>' +
       '<div class="card small muted">Partner page: <a href="/partners.html" target="_blank">/partners.html</a> · Partner portal: <a href="/partner/" target="_blank">/partner/</a> · Customer feedback: <a href="/trip.html" target="_blank">/trip.html</a></div>';
     document.getElementById('sf').onsubmit = async function (e) {
-      e.preventDefault(); var fd = new FormData(e.target), up = { auto_offer: fd.has('auto_offer'), true_up: fd.has('true_up'), updated_at: new Date().toISOString() };
+      e.preventDefault(); var fd = new FormData(e.target), up = { auto_offer: fd.has('auto_offer'), true_up: fd.has('true_up'), allow_negative_wallet: fd.has('allow_negative_wallet'), updated_at: new Date().toISOString() };
       F.forEach(function (f) { up[f[0]] = +fd.get(f[0]); });
-      try { await q(sb.from('app_settings').update(up).eq('id', 1)); toast('Saved'); } catch (err) { fail(err); }
+      try { await q(sb.from('app_settings').update(up).eq('id', 1)); feePerKm = up.partner_fee_per_km; toast('Saved'); } catch (err) { fail(err); }
     };
   }
 

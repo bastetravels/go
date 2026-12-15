@@ -1,0 +1,21 @@
+const { chromium } = require('playwright'); const path = require('path'), fs = require('fs'), http = require('http');
+const ROOT = path.resolve(__dirname, '../..'), UMD = fs.readFileSync(require.resolve('@supabase/supabase-js/dist/umd/supabase.js'));
+const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': p.endsWith('.js') ? 'application/javascript' : p.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(8082);
+const tok = Buffer.from('{"alg":"HS256"}').toString('base64url') + '.' + Buffer.from(JSON.stringify({ sub: 'u1', exp: 9999999999 })).toString('base64url') + '.x';
+(async () => { const b = await chromium.launch(); const pg = await b.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); const patched = [];
+  await pg.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ body: UMD, contentType: 'application/javascript' }));
+  await pg.route('https://dkzydorfhberrecvpzqs.supabase.co/**', (r) => { const u = new URL(r.request().url()); const J = (o) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(o) });
+    if (u.pathname.endsWith('/is_admin')) return J(true); if (u.pathname.endsWith('/admin_stats')) return J({ by_source: [], by_day: [] });
+    if (u.pathname === '/rest/v1/app_settings') { if (r.request().method() === 'PATCH') { patched.push(r.request().postDataJSON()); return J([]); } const one = { id: 1, partner_fee_per_km: 1.5, min_lead_fee: 0, offer_minutes: 30, auto_offer: true, contact_confirm_minutes: 30, customer_check_hours: 24, true_up: true, low_balance_alert: 100, max_leads_per_phone_hour: 5, allow_negative_wallet: false }; return J(u.searchParams.get('select') === 'partner_fee_per_km' ? { partner_fee_per_km: 1.5 } : one); }
+    if (u.pathname === '/rest/v1/leads') return J(u.searchParams.get('id') ? { id: 'l1', code: 'BTAB12CD', status: 'unassigned', pickup: 'Pune', dropoff: 'Goa', distance_km: 450, phone: '9876543210', utm: {}, partners: null } : [{ id: 'l1', code: 'BTAB12CD', status: 'unassigned', pickup: 'Pune', dropoff: 'Goa', created_at: '2026-12-15T10:00:00Z', phone: '9876543210' }]);
+    if (u.pathname === '/rest/v1/partners') return J([]); return J([]); });
+  await pg.addInitScript((t) => localStorage.setItem('sb-dkzydorfhberrecvpzqs-auth-token', JSON.stringify({ access_token: t, token_type: 'bearer', expires_in: 3600, expires_at: 9999999999, refresh_token: 'r', user: { id: 'u1', email: 'o@x.com', aud: 'authenticated', app_metadata: {}, user_metadata: {} } })), tok);
+  await pg.goto('http://localhost:8082/admin/'); await pg.waitForTimeout(800);
+  await pg.click('[data-tab=leads]'); await pg.waitForTimeout(400); await pg.click('[data-lead=l1]'); await pg.waitForTimeout(600);
+  const offerText = await pg.textContent('.offer'); console.log((offerText.includes('₹1.5') ? 'PASS' : 'FAIL') + ' offer box uses settings rate (₹1.5): ' + offerText.match(/Fee = [^,]+/));
+  await pg.goto('http://localhost:8082/admin/'); await pg.waitForTimeout(600); await pg.click('[data-tab=settings]'); await pg.waitForTimeout(400);
+  await pg.check('input[name=allow_negative_wallet]'); await pg.click('#sf button'); await pg.waitForTimeout(400);
+  console.log((patched[0] && patched[0].allow_negative_wallet === true && patched[0].partner_fee_per_km === 1.5 ? 'PASS' : 'FAIL') + ' settings saves wallet switch + rate ' + JSON.stringify(patched[0]));
+  await pg.evaluate(() => localStorage.clear()); await pg.goto('http://localhost:8082/admin/'); await pg.waitForTimeout(500);
+  console.log(((await pg.locator('#su').count()) === 0 ? 'PASS' : 'FAIL') + ' no public Create-login button'); console.log(errs.length ? 'FAIL errors ' + errs : 'PASS no JS errors');
+  await b.close(); srv.close(); })();
