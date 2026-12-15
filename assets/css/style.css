@@ -1073,6 +1073,7 @@ section.alt { background: #fff; }
   font-size: 13px;
 }
 .legal-content .warn strong { color: var(--red); }
+.tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 .legal-content .tbl {
   width: 100%;
   border-collapse: collapse;

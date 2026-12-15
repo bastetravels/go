@@ -13,9 +13,10 @@
 .trip .meta{color:var(--muted);font-size:13px}
 .tag.finding{background:#fef0c7;color:#93370d}.tag.confirmed{background:#d1e9ff;color:#175cd3}
 .stars{display:flex;gap:6px;margin:6px 0}.stars label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
-.stars input{position:absolute;opacity:0}.stars label:has(input:checked){background:var(--brand);color:#fff;border-color:var(--brand)}
+.stars label,.choice label{position:relative}
+.stars input{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}.stars label:has(input:checked){background:var(--brand);color:#fff;border-color:var(--brand)}
 .choice{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.choice label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
-.choice input{position:absolute;opacity:0}.choice label:has(input:checked){background:var(--brand);color:#fff;border-color:var(--brand)}
+.choice input{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}.choice label:has(input:checked){background:var(--brand);color:#fff;border-color:var(--brand)}
 .hero{background:linear-gradient(135deg,#0b3d91,#1a6ef5);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:12px}
 .hero a:not(.btn){color:#fff}
 </style>
