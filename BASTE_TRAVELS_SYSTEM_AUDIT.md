@@ -13,7 +13,7 @@ The older fleet project `ivxsfubfzeviydglsywk` was **not** read or touched.
 | Partner portal `/partner/` | Browser, Supabase Auth with a synthetic email `<mobile>@partner.bastetravels.com` + password | 1 approved partner. |
 | Edge Functions | Supabase: `partner-account` v4, `wallet-topup` v4, `razorpay-webhook` v4 | Source in `supabase/functions/`. |
 | Timers | `pg_cron` job `baste-run-timers` every 5 min | No failures in the last 2 days. |
-| `server.js` (Express + Razorpay) | **Nowhere.** GitHub Pages cannot run Node. | Leftover from the old site. |
+| `server.js` (Express + Razorpay) | Was meant for a separate Render server (`bastetravels.onrender.com`). | **Removed** on the owner's instruction (15 Dec): all online payment now goes through Razorpay only (`razorpay.me/@bastetravels` for customers, the `wallet-topup` Edge Function for partner wallets). |
 
 Live data on audit day: 3 leads (1 new, 2 unassigned), 1 partner (approved, wallet ₹0), 1 admin, 0 wallet ledger rows,
 2 top-up orders (both `failed`), 4 open follow-ups. Settings: ₹1/km lead fee, no minimum fee, 30-minute offers, auto-offer on.
@@ -44,7 +44,7 @@ Clients cannot insert/update/delete the ledger, offers, events or top-ups; money
 
 | # | Problem | Effect | Fix |
 |---|---|---|---|
-| B1 | `/booking.html` "Pay online" box calls `/api/config` and `/api/create-order` on `server.js`, which is not hosted. | Every customer who tries to pay there gets an error. | Point the box at the working `razorpay.me/@bastetravels` link (same as `/pay.html`). **Phase 1.** |
+| B1 | `/booking.html` "Pay online" box depended on a separate Render server (`bastetravels.onrender.com/api`) for Razorpay orders. | Extra server to keep alive; a sleeping or missing server means the button errors. | **Fixed, Phase 1:** Render code, `server.js` and its `package.json` removed; the box opens `razorpay.me/@bastetravels` (same as `/pay.html`). |
 | B2 | Both partner top-ups (10 Dec) are `failed` without a Razorpay order id. | The Razorpay keys are set but Razorpay refused the order (wrong key pair, test/live mix, or account not activated for orders). Partner wallet stays ₹0, so **no lead can be auto-offered** — that is why 2 of 3 leads are "unassigned". | Owner checks the key pair in Razorpay → Settings → API keys, then re-saves both secrets. Until then: UPI + admin "Top-up received". |
 | B3 | No one is told when a lead arrives. | Leads wait until someone opens `/admin/`. 1 lead from 13 Dec is still "new". | Needs a notification channel (owner decision, see roadmap Phase 7). |
 
