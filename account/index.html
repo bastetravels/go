@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b3d91">
+<title>My trips | Baste Travels</title>
+<link rel="icon" href="/assets/img/favicon.ico">
+<link rel="stylesheet" href="/assets/css/panel.css">
+<style>
+.trip h3{margin:0 0 2px;font-size:17px}
+.trip .meta{color:var(--muted);font-size:13px}
+.tag.finding{background:#fef0c7;color:#93370d}.tag.confirmed{background:#d1e9ff;color:#175cd3}
+.stars{display:flex;gap:6px;margin:6px 0}.stars label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
+.stars input{position:absolute;opacity:0}.stars label:has(input:checked){background:var(--brand);color:#fff;border-color:var(--brand)}
+.choice{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.choice label{border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
+.choice input{position:absolute;opacity:0}.choice label:has(input:checked){background:var(--brand);color:#fff;border-color:var(--brand)}
+.hero{background:linear-gradient(135deg,#0b3d91,#1a6ef5);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:12px}
+.hero a:not(.btn){color:#fff}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/assets/js/config.js"></script>
+<script src="/assets/js/otp-login.js"></script>
+<script>
+(function () {
+  'use strict';
+  var sb = supabase.createClient(BT_CONFIG.supabaseUrl, BT_CONFIG.supabaseKey);
+  var app = document.getElementById('app'), me = null;
+  var WA = 'https://wa.me/917507958364?text=';
+  var REVIEW = 'https://g.page/r/CVsXjlq-WfMvECE/review';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function d(s) { return s ? new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Date to confirm'; }
+  function veh(v) { return { '5': '5-seater', '7': '7-seater', tempo: 'Tempo Traveller', any: 'Any car' }[v] || v || ''; }
+  function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 4000); }
+  async function q(p) { var r = await p; if (r.error) throw r.error; return r.data; }
+  var STAGE = { finding: 'Finding your car', confirmed: 'Car confirmed', completed: 'Trip completed', cancelled: 'Cancelled', closed: 'Closed' };
+
+  async function boot() {
+    var s = (await sb.auth.getSession()).data.session;
+    if (!s) return login();
+    me = (await sb.rpc('my_account')).data;
+    if (!me || !me.customer) { await sb.auth.signOut(); return login(); }
+    render();
+  }
+  function login() {
+    BTOtp.mount(app, { sb: sb, purpose: 'customer', title: 'My trips',
+      intro: 'See your Baste Travels enquiries and bookings. Enter the mobile number you booked with; we will send a 6-digit code by SMS.',
+      footer: '<p class="small muted" style="margin-top:14px">New here? <a href="/booking.html">Book a cab</a> or <a href="' + WA + encodeURIComponent('Hi Baste Travels, I want to book a cab') + '">WhatsApp us</a>.</p>',
+      onDone: function () { boot(); },
+      onUnavailable: function () {
+        app.innerHTML = '<div class="login card"><h2>My trips</h2><p>Customer login opens soon. Until then you can confirm a trip with the link we sent you, or <a href="/trip.html">open the trip page</a>.</p><p><a class="btn g" href="' + WA + encodeURIComponent('Hi Baste Travels, I want an update on my trip') + '">WhatsApp Baste Travels</a></p></div>';
+      } });
+  }
+
+  async function render() {
+    var c = me.customer;
+    app.innerHTML = '<div class="top"><b>Baste Travels</b><span class="sp"></span><button id="out">Sign out</button></div><main>' +
+      '<div class="hero"><div class="big">Hello' + (c.name ? ', ' + esc(c.name.split(' ')[0]) : '') + '</div><div class="small" style="opacity:.9">+91 ' + esc(me.phone) + '</div>' +
+      '<div class="row" style="margin-top:10px"><a class="btn sm" href="/booking.html">+ New trip enquiry</a><a class="btn sm" href="' + WA + encodeURIComponent('Hi Baste Travels, I need help with my trip') + '">WhatsApp us</a><button class="btn sm" id="prof">Edit profile</button></div></div>' +
+      '<div id="list"><div class="empty">Loading your trips…</div></div></main>';
+    document.getElementById('out').onclick = async function () { await sb.auth.signOut(); location.reload(); };
+    document.getElementById('prof').onclick = profile;
+    var rows;
+    try { rows = await q(sb.rpc('customer_trips')); } catch (e) { document.getElementById('list').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; return; }
+    var L = document.getElementById('list');
+    if (!rows.length) { L.innerHTML = '<div class="card empty">No trips yet for this number. <a href="/booking.html">Send an enquiry</a> and it will appear here.</div>'; return; }
+    L.innerHTML = rows.map(card).join('');
+    L.querySelectorAll('form[data-fb]').forEach(function (f) { f.onsubmit = feedback; });
+  }
+
+  function card(t) {
+    var h = '<div class="card trip"><div class="row" style="justify-content:space-between"><h3>' + esc(t.pickup || '?') + ' → ' + esc(t.dropoff || '?') + '</h3><span class="tag ' + esc(t.stage) + '">' + esc(STAGE[t.stage] || t.stage) + '</span></div>' +
+      '<div class="meta">' + esc(t.code) + ' · ' + esc(d(t.travel_date)) + (t.travel_time ? ' ' + esc(t.travel_time) : '') + (t.trip_type ? ' · ' + esc(t.trip_type) : '') + (t.vehicle && t.vehicle !== 'any' ? ' · ' + esc(veh(t.vehicle)) : '') + (t.passengers ? ' · ' + t.passengers + ' people' : '') + '</div>';
+    if (t.stage === 'finding') h += '<p class="small">We are matching your trip with a verified travel partner. You will get a call soon. Need it faster? <a href="' + WA + encodeURIComponent('Hi, about my trip ' + t.code) + '">WhatsApp us</a>.</p>';
+    if (t.partner_name) h += '<p class="small">Your travel partner: <b>' + esc(t.partner_name) + '</b>' + (t.partner_phone ? ' · <a href="tel:+91' + esc(t.partner_phone) + '">Call</a> · <a href="https://wa.me/91' + esc(t.partner_phone) + '">WhatsApp</a>' : '') + '</p>';
+    var canAnswer = (t.stage === 'confirmed' || t.stage === 'completed') && !t.answered;
+    if (canAnswer) {
+      h += '<form data-fb="' + esc(t.lead_id) + '" class="card" style="background:#f9fafb;margin:8px 0 0"><b class="small">Did this trip happen?</b>' +
+        '<div class="choice"><label><input type="radio" name="done" value="yes">Yes</label><label><input type="radio" name="done" value="no">No</label><label><input type="radio" name="done" value="cancelled">I cancelled</label></div>' +
+        '<b class="small">How was it? (optional)</b><div class="stars">' + [1, 2, 3, 4, 5].map(function (n) { return '<label><input type="radio" name="rating" value="' + n + '">' + n + '★</label>'; }).join('') + '</div>' +
+        '<textarea name="comment" rows="2" maxlength="1000" placeholder="Anything we should know? (optional)"></textarea>' +
+        '<button class="btn p" style="margin-top:8px">Send</button></form>';
+    } else if (t.answered) {
+      h += '<p class="small muted">Thank you for your answer' + (t.rating ? ' (' + t.rating + '★)' : '') + '.</p>';
+      if (t.answered === 'yes' && t.rating >= 4) h += '<p class="small">Happy with the trip? A Google review helps other families find a safe cab: <a href="' + REVIEW + '" target="_blank" rel="noopener">Write a review</a></p>';
+    }
+    return h + '</div>';
+  }
+
+  async function feedback(e) {
+    e.preventDefault();
+    var f = e.target, done = (f.querySelector('input[name=done]:checked') || {}).value, r = (f.querySelector('input[name=rating]:checked') || {}).value;
+    if (!done) return toast('Please tell us whether the trip happened.');
+    try {
+      await q(sb.rpc('customer_confirm_trip', { p_lead: f.dataset.fb, p_trip_done: done, p_rating: r ? +r : null, p_comment: f.comment.value }));
+      toast('Thank you!'); render();
+    } catch (err) { toast(err.message || 'Something went wrong'); }
+  }
+
+  function profile() {
+    var c = me.customer, L = document.getElementById('list');
+    L.innerHTML = '<form class="card" id="pf"><h3 style="margin-top:0">Your profile</h3><label class="f" for="pn">Name</label><input id="pn" maxlength="80" value="' + esc(c.name) + '">' +
+      '<label class="f" for="pe">Email (optional, for receipts)</label><input id="pe" type="email" maxlength="120" value="' + esc(c.email) + '">' +
+      '<label class="f">Mobile number</label><input value="+91 ' + esc(me.phone) + '" disabled>' +
+      '<div class="row" style="margin-top:12px"><button class="btn p">Save</button><button class="btn" type="button" id="pc">Cancel</button></div></form>';
+    document.getElementById('pc').onclick = render;
+    document.getElementById('pf').onsubmit = async function (e) {
+      e.preventDefault();
+      try { await q(sb.rpc('customer_update_profile', { p_name: document.getElementById('pn').value, p_email: document.getElementById('pe').value }));
+        me = await q(sb.rpc('my_account')); toast('Saved'); render(); } catch (err) { toast(err.message || 'Something went wrong'); }
+    };
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

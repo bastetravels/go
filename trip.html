@@ -87,6 +87,7 @@
 <section class="page-hero"><div class="container"><h1>How was your <span class="hl">trip</span>?</h1>
 <p class="meta">Takes 20 seconds. Your answer is shared only with the Baste Travels team.</p></div></section>
 <section><div class="container"><div style="max-width:560px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:15px">Booked with your mobile number? <a href="/account/">Log in with OTP</a> to see all your trips.</p>
 <div class="quick-book"><form id="tripForm" novalidate>
   <div class="qb-field-row">
     <div class="qb-field"><label for="tf-code">Booking code</label><input id="tf-code" placeholder="BTXXXXXX" autocapitalize="characters" required></div>
@@ -123,6 +124,7 @@ textarea{width:100%;font:inherit;border:1px solid var(--border);border-radius:10
   var look = function () {
     if (!/^BT[A-Z0-9]{6}$/.test(code.value.trim().toUpperCase()) || !/^\d{4}$/.test(last4.value)) return;
     rpc('trip_lookup', { p_code: code.value.trim(), p_phone_last4: last4.value }).then(function (t) {
+      if (t && t.blocked) { box.hidden = false; box.textContent = 'Too many tries. Please call Baste Travels on +91 75079 58364.'; return; }
       if (!t) { box.hidden = false; box.textContent = 'Booking not found. Check the code and the last 4 digits.'; return; }
       box.hidden = false; box.textContent = t.pickup + ' → ' + t.dropoff + (t.travel_date ? ' · ' + t.travel_date : '') + (t.answered ? ' · already answered, you can update it' : '');
     }).catch(function () {});
@@ -135,7 +137,7 @@ textarea{width:100%;font:inherit;border:1px solid var(--border);border-radius:10
     st.textContent = 'Sending…';
     rpc('customer_feedback', { p_code: code.value.trim(), p_phone_last4: last4.value, p_trip_done: done, p_rating: rating ? +rating : null,
       p_comment: document.getElementById('tf-comment').value })
-      .then(function () { f.innerHTML = '<div class="fare-box"><span class="lbl">Thank you</span><span class="val">Your answer has been recorded.</span></div>'; })
+      .then(function (r) { if (r && r.ok === false) { st.textContent = r.error || 'Booking not found.'; return; } f.innerHTML = '<div class="fare-box"><span class="lbl">Thank you</span><span class="val">Your answer has been recorded.</span></div>'; })
       .catch(function (err) { st.textContent = err.message; });
   });
 })();

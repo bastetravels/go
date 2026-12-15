@@ -15,6 +15,7 @@
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/assets/js/config.js"></script>
+<script src="/assets/js/otp-login.js"></script>
 <script>
 (function () {
   'use strict';
@@ -44,7 +45,16 @@
     shell();
   }
   async function out() { await sb.auth.signOut(); location.reload(); }
+  // Mobile + OTP first; the password login stays as a fallback (and is used automatically while OTP is switched off).
   function login() {
+    BTOtp.mount(app, { sb: sb, purpose: 'partner', title: 'Partner login',
+      intro: 'Baste Travels partners: enter your registered mobile number. We will send a 6-digit code by SMS.',
+      footer: '<p class="small muted" style="margin-top:14px">Not a partner yet? <a href="/partners.html">Apply here</a>. <a href="#" id="pwlogin">Use password instead</a></p>',
+      onDone: function () { boot(); },
+      onUnavailable: function () { loginPassword(); },
+      onRender: function (el) { var pw = el.querySelector('#pwlogin'); if (pw) pw.onclick = function (e) { e.preventDefault(); loginPassword(); }; } });
+  }
+  function loginPassword() {
     app.innerHTML = '<div class="login card"><h2>Partner login</h2><p class="muted small">Baste Travels partners: sign in with your mobile number and the password the team sent you.</p><form id="lf"><label class="f">Mobile number</label><input id="lm" type="tel" inputmode="numeric" autocomplete="username" required><label class="f">Password</label><input id="lp" type="password" autocomplete="current-password" required><button class="btn p" style="margin-top:12px;width:100%;justify-content:center">Sign in</button><div id="le"></div></form>' +
       '<p class="small muted" style="margin-top:14px">Not a partner yet? <a href="/partners.html">Apply here</a>. Forgot password? <a href="https://wa.me/917507958364?text=' + encodeURIComponent('Hi Baste Travels, I need my partner password reset') + '">WhatsApp us</a>.</p></div>';
     document.getElementById('lf').onsubmit = async function (e) {
