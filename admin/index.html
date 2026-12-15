@@ -217,6 +217,7 @@
     var veh2 = await q(sb.from('partner_vehicles').select('*').eq('partner_id', id));
     var h = '<h2>' + esc(p.business_name || p.owner_name) + ' ' + tag(p.status) + '</h2><p class="muted">' + esc(p.code) + '</p>' +
       '<div class="card kv"><div>Owner</div><div>' + esc(p.owner_name) + '</div><div>Mobile</div><div><a href="tel:+91' + esc(p.phone) + '">' + esc(p.phone) + '</a></div><div>Area</div><div>' + esc([p.base_area, p.city].filter(Boolean).join(', ')) + '</div>' +
+      '<div>Rules</div><div>' + (p.rules_accepted_at ? 'accepted v' + esc(p.rules_version) + ' on ' + dt(p.rules_accepted_at) : '<span style="color:var(--bad)">not accepted online</span>') + '</div>' +
       '<div>Cars</div><div>' + esc((p.vehicle_types || []).map(veh).join(', ')) + ' · fleet ' + esc(p.fleet_size) + '</div><div>Wallet</div><div class="big">' + rs(p.wallet_balance) + '</div><div>Trips</div><div>' + p.trips_completed + (p.rating_count ? ' · ' + (p.rating_sum / p.rating_count).toFixed(1) + '★ (' + p.rating_count + ')' : '') + '</div><div>Applied</div><div>' + dt(p.created_at) + '</div></div>' +
       '<div class="card row"><a class="btn g" target="_blank" href="' + wa(p.phone, 'Namaste ' + p.owner_name + ', this is Baste Travels about your partner application.') + '">WhatsApp</a>' +
       (p.status !== 'approved' && p.status !== 'rejected' ? '<button class="btn p" data-act="approve">Approve &amp; create login</button>' : '') +
