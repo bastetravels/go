@@ -6,7 +6,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { pickProvider } from './sms.ts';
 
-const ALLOWED = ['https://bastetravels.com', 'https://www.bastetravels.com', 'http://localhost:8080', 'http://127.0.0.1:8080'];
+// website + the Baste Travels app (Capacitor serves it from https://localhost on Android, capacitor://localhost on iOS)
+const ALLOWED = ['https://bastetravels.com', 'https://www.bastetravels.com', 'https://localhost', 'capacitor://localhost',
+  'http://localhost:8080', 'http://127.0.0.1:8080', 'http://localhost:5173'];
 const PURPOSES = ['customer', 'partner'];  // 'fleet' and 'driver' arrive with Phase 5
 const TTL_SECONDS = 300;
 
