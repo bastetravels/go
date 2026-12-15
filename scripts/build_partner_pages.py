@@ -18,6 +18,37 @@ R5, R7 = L.RATE_5, L.RATE_7
 ic = S.ic
 
 FEE = 1  # ₹ per km lead fee, as in app_settings.partner_fee_per_km
+RULES_VERSION = '2026-12-15'  # stored with every application; bump when the rules change
+
+# Strict partner rules shown (and accepted) before applying.
+RULES = [
+    ('Zero alcohol and drugs', 'No driver may drive a Baste Travels trip after consuming alcohol, drugs or any intoxicating substance. '
+     'One confirmed case means immediate and permanent removal of the partner.'),
+    ('Live GPS tracking is compulsory', 'Every car on a Baste Travels trip must have a working GPS tracker. The car\'s live location is tracked '
+     'by Baste Travels for the whole trip and may be shared with the customer and their family.'),
+    ('Only legal commercial cars', 'Yellow-plate commercial vehicles with a valid contract-carriage permit, insurance, fitness certificate and PUC. '
+     'Copies must be shared before activation and kept valid.'),
+    ('Only verified drivers', 'Commercial (badge) driving licence, police verification and ID proof for every driver. No smoking, tobacco or '
+     'mobile phone use while driving; speed limits and seat belts always.'),
+    ('Fair and honest pricing', 'Charge the customer only the Baste Travels rate the customer was quoted. No extra cash demands, '
+     'no route changes without the customer\'s consent.'),
+    ('Customer safety and privacy', 'Customer details are for that trip only: never contact a Baste Travels customer for other business, '
+     'never share their details. Zero tolerance for misbehaviour, especially with women and children.'),
+    ('Honest reporting', 'Call the customer within 30 minutes of accepting and report every trip with the real kilometres. '
+     'Every customer is asked to confirm the trip; false reports or repeated poor ratings lead to suspension.'),
+    ('Checks and decisions', 'Baste Travels may inspect documents, cars and trips at any time and may suspend or remove a partner for any '
+     'violation of these rules. Lead fees are refunded only as described in the refund policy.'),
+]
+RULES_LINKS = ('<a href="/terms-and-conditions.html" target="_blank">Terms &amp; Conditions</a>, '
+               '<a href="/driver-code-of-conduct.html" target="_blank">Driver Code of Conduct</a> and '
+               '<a href="/safety-rules.html" target="_blank">Safety Rules</a>')
+
+
+def rules_box():
+    items = ''.join(f'<li><strong>{t}.</strong> {d}</li>' for t, d in RULES)
+    return (f'<div class="pf-rules" id="rules" tabindex="0" aria-label="Baste Travels partner rules">'
+            f'<p class="pf-rules-h">{ic("shield")} Read before you apply: strict partner rules</p>'
+            f'<ol>{items}</ol><p class="pf-rules-f">These rules are in addition to our {RULES_LINKS}.</p></div>')
 
 
 def partners_page():
@@ -44,6 +75,8 @@ def partners_page():
         <label><input type="checkbox" value="tempo"> Tempo Traveller</label>
       </fieldset>
       <input id="pf-website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
+      {rules_box()}
+      <label class="pf-agree"><input type="checkbox" id="pf-agree" required> I have read and accept the Baste Travels partner rules above, the Terms &amp; Conditions, Driver Code of Conduct and Safety Rules. I understand that breaking them means suspension or removal.</label>
       <button type="submit" class="btn btn-primary qb-submit">{ic("handshake")} Apply now</button>
       <p class="qb-note" id="pf-status" aria-live="polite">Commercial (yellow-plate) vehicles only. We verify documents before activation.</p>
     </form>
@@ -89,11 +122,11 @@ def partners_page():
     ld = [{"@context": "https://schema.org", "@type": "Service", "name": "Baste Travels partner programme", "serviceType": "Cab partner programme",
            "url": url, "description": desc, "provider": {"@id": L.BIZ}, "areaServed": [{"@type": "State", "name": "Maharashtra"}]},
           S.faq_ld([('Is there a joining fee or monthly fee?', 'No. Joining is free; you pay only ₹1 per km for trips you accept.')])]
-    S.render(url, title, desc, [('Home', f'{SITE}/'), ('Partner with us', url)], body + PARTNER_JS, ld, ROOT / 'partners.html')
+    S.render(url, title, desc, [('Home', f'{SITE}/'), ('Partner with us', url)], body + PARTNER_JS.replace('__RULES_VERSION__', RULES_VERSION), ld, ROOT / 'partners.html')
 
 
 PARTNER_JS = '''
-<style>.tf-q label,.pf-types label{text-transform:none;letter-spacing:0;font-weight:500;font-size:15px;color:var(--text);display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;margin:0}.tf-q input[type=radio],.pf-types input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;margin:0;padding:0;box-shadow:none}.tf-stars label{justify-content:center}.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}.pf-types{border:0;padding:0;display:grid;gap:8px}.pf-types legend{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--primary-dark);margin-bottom:6px}.pf-types label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--text)}</style>
+<style>.tf-q label,.pf-types label{text-transform:none;letter-spacing:0;font-weight:500;font-size:15px;color:var(--text);display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;margin:0}.tf-q input[type=radio],.pf-types input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;margin:0;padding:0;box-shadow:none}.tf-stars label{justify-content:center}.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}.pf-types{border:0;padding:0;display:grid;gap:8px}.pf-types legend{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--primary-dark);margin-bottom:6px}.pf-types label{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--text)}.pf-rules{max-height:260px;overflow-y:auto;border:1.5px solid #f5a524;background:#fffaf0;border-radius:12px;padding:12px 14px;margin:6px 0 10px;font-size:13px;line-height:1.5;color:var(--text);text-align:left}.pf-rules-h{font-weight:800;color:#93370d;margin:0 0 6px;font-size:14px;display:flex;gap:6px;align-items:center}.pf-rules ol{margin:0;padding-left:18px}.pf-rules li{margin:0 0 6px}.pf-rules-f{margin:6px 0 0;color:var(--text-muted)}.pf-agree{display:flex!important;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:500;font-size:13px;color:var(--text);text-align:left;margin:0 0 10px;line-height:1.45}.pf-agree input{width:18px;height:18px;flex:0 0 18px;margin:2px 0 0;padding:0;box-shadow:none}</style>
 <script src="/assets/js/config.js"></script>
 <script>
 (function () {
@@ -105,13 +138,14 @@ PARTNER_JS = '''
     var phone = v('pf-phone').replace(/\\D/g, '').slice(-10);
     if (!v('pf-name').trim()) { st.textContent = 'Please enter your name.'; return; }
     if (!/^[6-9][0-9]{9}$/.test(phone)) { st.textContent = 'Please enter a valid 10-digit mobile number.'; return; }
+    if (!document.getElementById('pf-agree').checked) { st.textContent = 'Please read the partner rules and tick the box to accept them.'; document.getElementById('rules').focus(); return; }
     var types = Array.prototype.map.call(f.querySelectorAll('.pf-types input:checked'), function (c) { return c.value; });
     var btn = f.querySelector('button'); btn.disabled = true; st.textContent = 'Sending…';
     fetch(BT_CONFIG.supabaseUrl + '/rest/v1/rpc/submit_partner_application', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: BT_CONFIG.supabaseKey, Authorization: 'Bearer ' + BT_CONFIG.supabaseKey },
       body: JSON.stringify({ p: { owner_name: v('pf-name'), business_name: v('pf-business'), phone: phone, city: v('pf-city'),
-        base_area: v('pf-area'), fleet_size: v('pf-fleet'), vehicle_types: types, website: v('pf-website') } })
+        base_area: v('pf-area'), fleet_size: v('pf-fleet'), vehicle_types: types, website: v('pf-website'), rules_version: '__RULES_VERSION__' } })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (!res.ok) throw new Error((res.j && res.j.message) || 'Could not send. Please WhatsApp us.');
@@ -133,6 +167,7 @@ def trip_page():
     body = '''<section class="page-hero"><div class="container"><h1>How was your <span class="hl">trip</span>?</h1>
 <p class="meta">Takes 20 seconds. Your answer is shared only with the Baste Travels team.</p></div></section>
 <section><div class="container"><div style="max-width:560px;margin:0 auto">
+<p style="margin:0 0 12px;font-size:15px">Booked with your mobile number? <a href="/account/">Log in with OTP</a> to see all your trips.</p>
 <div class="quick-book"><form id="tripForm" novalidate>
   <div class="qb-field-row">
     <div class="qb-field"><label for="tf-code">Booking code</label><input id="tf-code" placeholder="BTXXXXXX" autocapitalize="characters" required></div>
@@ -169,6 +204,7 @@ textarea{width:100%;font:inherit;border:1px solid var(--border);border-radius:10
   var look = function () {
     if (!/^BT[A-Z0-9]{6}$/.test(code.value.trim().toUpperCase()) || !/^\\d{4}$/.test(last4.value)) return;
     rpc('trip_lookup', { p_code: code.value.trim(), p_phone_last4: last4.value }).then(function (t) {
+      if (t && t.blocked) { box.hidden = false; box.textContent = 'Too many tries. Please call Baste Travels on +91 75079 58364.'; return; }
       if (!t) { box.hidden = false; box.textContent = 'Booking not found. Check the code and the last 4 digits.'; return; }
       box.hidden = false; box.textContent = t.pickup + ' → ' + t.dropoff + (t.travel_date ? ' · ' + t.travel_date : '') + (t.answered ? ' · already answered, you can update it' : '');
     }).catch(function () {});
@@ -181,7 +217,7 @@ textarea{width:100%;font:inherit;border:1px solid var(--border);border-radius:10
     st.textContent = 'Sending…';
     rpc('customer_feedback', { p_code: code.value.trim(), p_phone_last4: last4.value, p_trip_done: done, p_rating: rating ? +rating : null,
       p_comment: document.getElementById('tf-comment').value })
-      .then(function () { f.innerHTML = '<div class="fare-box"><span class="lbl">Thank you</span><span class="val">Your answer has been recorded.</span></div>'; })
+      .then(function (r) { if (r && r.ok === false) { st.textContent = r.error || 'Booking not found.'; return; } f.innerHTML = '<div class="fare-box"><span class="lbl">Thank you</span><span class="val">Your answer has been recorded.</span></div>'; })
       .catch(function (err) { st.textContent = err.message; });
   });
 })();
