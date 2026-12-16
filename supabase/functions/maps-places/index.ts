@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
   }
   const g = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.log('places error', res.status, g?.error?.status); // never log the key
+    console.log('places error', res.status, g?.error?.status, (g?.error?.details || []).map((d: { reason?: string }) => d?.reason).filter(Boolean).join(','), String(g?.error?.message || '').slice(0, 160)); // never log the key
     return json({ error: 'Place search is not available right now.' }, 502);
   }
   // deno-lint-ignore no-explicit-any

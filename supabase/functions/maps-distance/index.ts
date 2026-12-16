@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   }
   const g = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.log('routes error', res.status, g?.error?.status);
+    console.log('routes error', res.status, g?.error?.status, (g?.error?.details || []).map((d: { reason?: string }) => d?.reason).filter(Boolean).join(','), String(g?.error?.message || '').slice(0, 160));
     return json({ error: 'Could not work out the distance. Please enter it yourself.' }, 502);
   }
   const r = g.routes?.[0];
