@@ -30,6 +30,32 @@ const cache = new Map<string, { at: number; data: { km: number; minutes: number 
 const CACHE_MS = 60 * 60_000;
 
 type Pt = { text?: string; placeId?: string } | string;
+// 'new' = Routes API; 'legacy' = the older Directions API. Many existing keys only have the older one enabled.
+let mode: 'new' | 'legacy' = 'new';
+// deno-lint-ignore no-explicit-any
+function legacyPoint(w: any): string { return w.placeId ? `place_id:${w.placeId}` : String(w.address || ''); }
+async function legacyRoute(from: { w: unknown }, end: { w: unknown }, mids: { w: unknown }[], key: string) {
+  const u = new URL('https://maps.googleapis.com/maps/api/directions/json');
+  u.searchParams.set('origin', legacyPoint(from.w));
+  u.searchParams.set('destination', legacyPoint(end.w));
+  if (mids.length) u.searchParams.set('waypoints', mids.map((m) => legacyPoint(m.w)).join('|'));
+  u.searchParams.set('region', 'in');
+  u.searchParams.set('units', 'metric');
+  u.searchParams.set('key', key);
+  // deno-lint-ignore no-explicit-any
+  let g: any;
+  try { g = await (await fetch(u)).json(); } catch { return { err: 'unreachable' as const }; }
+  if (g.status === 'OK') {
+    // deno-lint-ignore no-explicit-any
+    const legs = (g.routes?.[0]?.legs || []) as any[];
+    const m = legs.reduce((a, l) => a + (l.distance?.value || 0), 0);
+    const sec = legs.reduce((a, l) => a + (l.duration?.value || 0), 0);
+    return m ? { km: Math.max(1, Math.ceil(m / 1000)), minutes: Math.round(sec / 60) } : { err: 'none' as const };
+  }
+  if (g.status === 'ZERO_RESULTS' || g.status === 'NOT_FOUND') return { err: 'none' as const };
+  console.log('routes legacy error', g.status, String(g.error_message || '').slice(0, 200)); // never log the key
+  return { err: 'denied' as const };
+}
 function waypoint(p: Pt) {
   const o = typeof p === 'string' ? { text: p } : p || {};
   const placeId = String(o.placeId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 300);
@@ -69,33 +95,53 @@ Deno.serve(async (req) => {
   if (hit && Date.now() - hit.at < CACHE_MS) return json({ configured: true, ...hit.data, cached: true });
   if (!allowed(who.user.id)) return json({ error: 'Too many look-ups. Please wait a minute.' }, 429);
 
-  let res: Response;
-  try {
-    res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration' },
-      body: JSON.stringify({
-        origin: from.w,
-        destination: end.w,
-        intermediates: intermediates.map((s) => s.w),
-        travelMode: 'DRIVE',
-        routingPreference: 'TRAFFIC_UNAWARE',
-        units: 'METRIC',
-        regionCode: 'in',
-        languageCode: 'en',
-      }),
-    });
-  } catch {
-    return json({ error: 'Distance service is not reachable right now.' }, 502);
+  let data: { km: number; minutes: number } | null = null;
+  const useLegacy = async () => {
+    const r = await legacyRoute(from, end, intermediates, key);
+    if (r.km !== undefined) { mode = 'legacy'; return { km: r.km, minutes: r.minutes ?? 0 }; }
+    if (r.err === 'none') return 'none' as const;
+    mode = 'new';
+    return null;
+  };
+  if (mode === 'new') {
+    let res: Response;
+    try {
+      res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'routes.distanceMeters,routes.duration' },
+        body: JSON.stringify({
+          origin: from.w,
+          destination: end.w,
+          intermediates: intermediates.map((s) => s.w),
+          travelMode: 'DRIVE',
+          routingPreference: 'TRAFFIC_UNAWARE',
+          units: 'METRIC',
+          regionCode: 'in',
+          languageCode: 'en',
+        }),
+      });
+    } catch {
+      return json({ error: 'Distance service is not reachable right now.' }, 502);
+    }
+    const g = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const r = g.routes?.[0];
+      if (!r?.distanceMeters) return json({ error: 'No driving route found between these places.' }, 404);
+      data = { km: Math.max(1, Math.ceil(r.distanceMeters / 1000)), minutes: Math.round(parseInt(String(r.duration || '0'), 10) / 60) };
+    } else {
+      console.log('routes error', res.status, g?.error?.status, (g?.error?.details || []).map((d: { reason?: string }) => d?.reason).filter(Boolean).join(','), String(g?.error?.message || '').slice(0, 160));
+      if (res.status === 403) {
+        const r = await useLegacy();
+        if (r === 'none') return json({ error: 'No driving route found between these places.' }, 404);
+        if (r) { data = r; console.log('routes: using the older Directions API for this key'); }
+      }
+    }
+  } else {
+    const r = await useLegacy();
+    if (r === 'none') return json({ error: 'No driving route found between these places.' }, 404);
+    data = r;
   }
-  const g = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    console.log('routes error', res.status, g?.error?.status, (g?.error?.details || []).map((d: { reason?: string }) => d?.reason).filter(Boolean).join(','), String(g?.error?.message || '').slice(0, 160));
-    return json({ error: 'Could not work out the distance. Please enter it yourself.' }, 502);
-  }
-  const r = g.routes?.[0];
-  if (!r?.distanceMeters) return json({ error: 'No driving route found between these places.' }, 404);
-  const data = { km: Math.max(1, Math.ceil(r.distanceMeters / 1000)), minutes: Math.round(parseInt(String(r.duration || '0'), 10) / 60) };
+  if (!data) return json({ error: 'Could not work out the distance. Please enter it yourself.' }, 502);
   cache.set(ck, { at: Date.now(), data });
   if (cache.size > 500) cache.delete(cache.keys().next().value as string);
   return json({ configured: true, ...data });
