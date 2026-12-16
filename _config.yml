@@ -1,0 +1,2 @@
+# GitHub Pages (Jekyll) skips dot-folders unless listed here: serve /.well-known/assetlinks.json for the Android app.
+include: [".well-known"]
