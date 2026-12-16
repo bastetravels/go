@@ -1,11 +1,15 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "com.bastetravels.app",
       "sha256_cert_fingerprints": [
-        "B0:A5:55:A9:DD:84:E2:8F:9D:13:36:44:F6:AE:72:92:90:2E:24:F3:EF:D6:93:7E:C8:8B:C8:35:58:F2:E9:F9"
+        "B0:A5:55:A9:DD:84:E2:8F:9D:13:36:44:F6:AE:72:92:90:2E:24:F3:EF:D6:93:7E:C8:8B:C8:35:58:F2:E9:F9",
+        "1E:FE:BC:9E:7F:DA:24:87:39:99:9C:51:5E:CA:1B:56:0A:F7:6F:B6:46:F3:25:77:71:03:8A:99:8C:77:66:6C",
+        "EE:4B:EB:BD:A3:55:1C:BC:D1:0D:44:C8:D6:71:4B:FC:84:2A:F8:61:4F:4F:40:9D:76:48:A9:78:95:A6:FD:A6"
       ]
     }
   }
