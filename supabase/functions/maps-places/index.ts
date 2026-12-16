@@ -28,6 +28,33 @@ function allowed(user: string): boolean {
   return true;
 }
 const cache = new Map<string, { at: number; data: unknown }>();
+// Which Google service this key can use. 'new' = Places API (New); 'legacy' = the older Places API (place/autocomplete).
+// Many existing keys only have the older one enabled, so on a permission error we fall back and remember it.
+let mode: 'new' | 'legacy' = 'new';
+type Sug = { placeId: string; text: string; main: string; secondary: string };
+
+async function legacyAutocomplete(input: string, session: string, key: string): Promise<Sug[] | null> {
+  const u = new URL('https://maps.googleapis.com/maps/api/place/autocomplete/json');
+  u.searchParams.set('input', input);
+  u.searchParams.set('components', 'country:in');
+  u.searchParams.set('location', '18.5204,73.8567');
+  u.searchParams.set('radius', '50000');
+  u.searchParams.set('language', 'en');
+  if (session) u.searchParams.set('sessiontoken', session);
+  u.searchParams.set('key', key);
+  let g: { status?: string; error_message?: string; predictions?: Record<string, any>[] }; // deno-lint-ignore no-explicit-any
+  try { g = await (await fetch(u)).json(); } catch { return null; }
+  if (g.status === 'OK' || g.status === 'ZERO_RESULTS') {
+    return (g.predictions || []).slice(0, 6).map((p) => ({
+      placeId: p.place_id,
+      text: p.description || '',
+      main: p.structured_formatting?.main_text || p.description || '',
+      secondary: p.structured_formatting?.secondary_text || '',
+    }));
+  }
+  console.log('places legacy error', g.status, String(g.error_message || '').slice(0, 200)); // never log the key
+  return null;
+}
 const CACHE_MS = 10 * 60_000;
 
 Deno.serve(async (req) => {
@@ -56,39 +83,50 @@ Deno.serve(async (req) => {
   const hit = cache.get(ck);
   if (hit && Date.now() - hit.at < CACHE_MS) return json({ configured: true, suggestions: hit.data, cached: true });
 
-  let res: Response;
-  try {
-    res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
-      body: JSON.stringify({
-        input,
-        ...(session ? { sessionToken: session } : {}),
-        includedRegionCodes: ['in'],
-        regionCode: 'in',
-        languageCode: 'en',
-        // soft bias towards Maharashtra (Pune), still returns all of India
-        locationBias: { circle: { center: { latitude: 18.5204, longitude: 73.8567 }, radius: 50000 } },
-      }),
-    });
-  } catch {
-    return json({ error: 'Place search is not reachable right now.' }, 502);
+  let suggestions: Sug[] | null = null;
+  if (mode === 'new') {
+    let res: Response;
+    try {
+      res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
+        body: JSON.stringify({
+          input,
+          ...(session ? { sessionToken: session } : {}),
+          includedRegionCodes: ['in'],
+          regionCode: 'in',
+          languageCode: 'en',
+          // soft bias towards Maharashtra (Pune), still returns all of India
+          locationBias: { circle: { center: { latitude: 18.5204, longitude: 73.8567 }, radius: 50000 } },
+        }),
+      });
+    } catch {
+      return json({ error: 'Place search is not reachable right now.' }, 502);
+    }
+    const g = await res.json().catch(() => ({}));
+    if (res.ok) {
+      // deno-lint-ignore no-explicit-any
+      suggestions = (g.suggestions || []).filter((s: any) => s.placePrediction).slice(0, 6).map((s: any) => {
+        const p = s.placePrediction;
+        return {
+          placeId: p.placeId,
+          text: p.text?.text || '',
+          main: p.structuredFormat?.mainText?.text || p.text?.text || '',
+          secondary: p.structuredFormat?.secondaryText?.text || '',
+        };
+      });
+    } else {
+      console.log('places error', res.status, g?.error?.status, (g?.error?.details || []).map((d: { reason?: string }) => d?.reason).filter(Boolean).join(','), String(g?.error?.message || '').slice(0, 160)); // never log the key
+      if (res.status === 403) {
+        suggestions = await legacyAutocomplete(input, session, key);
+        if (suggestions) { mode = 'legacy'; console.log('places: using the older Places API for this key'); }
+      }
+    }
+  } else {
+    suggestions = await legacyAutocomplete(input, session, key);
+    if (!suggestions) mode = 'new'; // try the new one again next time
   }
-  const g = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    console.log('places error', res.status, g?.error?.status, (g?.error?.details || []).map((d: { reason?: string }) => d?.reason).filter(Boolean).join(','), String(g?.error?.message || '').slice(0, 160)); // never log the key
-    return json({ error: 'Place search is not available right now.' }, 502);
-  }
-  // deno-lint-ignore no-explicit-any
-  const suggestions = (g.suggestions || []).filter((s: any) => s.placePrediction).slice(0, 6).map((s: any) => {
-    const p = s.placePrediction;
-    return {
-      placeId: p.placeId,
-      text: p.text?.text || '',
-      main: p.structuredFormat?.mainText?.text || p.text?.text || '',
-      secondary: p.structuredFormat?.secondaryText?.text || '',
-    };
-  });
+  if (!suggestions) return json({ error: 'Place search is not available right now.' }, 502);
   cache.set(ck, { at: Date.now(), data: suggestions });
   if (cache.size > 500) cache.delete(cache.keys().next().value as string);
   return json({ configured: true, suggestions });
