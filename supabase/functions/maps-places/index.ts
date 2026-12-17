@@ -18,11 +18,19 @@ function cors(req: Request) {
 // per-user rate limit and a small answer cache (per edge worker; good enough to stop runaway typing loops)
 const LIMIT = 60; // requests per user per minute
 const hits = new Map<string, number[]>();
-function allowed(user: string): boolean {
+const GUEST_LIMIT = 30; // per guest IP per minute
+const GUEST_TOTAL = 300; // all guests together, per worker per minute
+let guestWindow: number[] = [];
+function allowed(user: string, guest = false): boolean {
   const now = Date.now();
+  if (guest) {
+    guestWindow = guestWindow.filter((t) => now - t < 60_000);
+    if (guestWindow.length >= GUEST_TOTAL) return false;
+  }
   const list = (hits.get(user) || []).filter((t) => now - t < 60_000);
-  if (list.length >= LIMIT) { hits.set(user, list); return false; }
+  if (list.length >= (guest ? GUEST_LIMIT : LIMIT)) { hits.set(user, list); return false; }
   list.push(now);
+  if (guest) guestWindow.push(now);
   hits.set(user, list);
   if (hits.size > 5000) hits.clear();
   return true;
@@ -63,11 +71,14 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: h });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
-  // signed-in app users only (the gateway checks the JWT; this rejects the bare public key)
+  // Signed-in users, and guests looking around before sign-in (Apple 5.1.1): guests get a lower limit per IP address
+  // and a shared cap per worker, so a runaway or abusive client cannot use up the Google quota.
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-  const { data: who } = await sb.auth.getUser(token);
-  if (!who?.user) return json({ error: 'Please sign in again.' }, 401);
+  const { data: who } = token ? await sb.auth.getUser(token) : { data: null };
+  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+  const caller = who?.user ? who.user.id : `guest:${ip}`;
+  const isGuest = !who?.user;
 
   const key = Deno.env.get('GOOGLE_MAPS_API_KEY');
   if (!key) return json({ configured: false, suggestions: [] });
@@ -77,7 +88,7 @@ Deno.serve(async (req) => {
   const input = String(body.input || '').trim().slice(0, 120);
   const session = String(body.sessionToken || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
   if (input.length < 2) return json({ configured: true, suggestions: [] });
-  if (!allowed(who.user.id)) return json({ error: 'Too many searches. Please wait a minute.' }, 429);
+  if (!allowed(caller, isGuest)) return json({ error: 'Too many searches. Please wait a minute.' }, 429);
 
   const ck = input.toLowerCase();
   const hit = cache.get(ck);
