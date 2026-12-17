@@ -67,7 +67,7 @@
 
   function shell() {
     app.innerHTML = '<div class="top"><b>Baste Travels · Admin</b><span class="sp"></span><span class="small hide-m">' + esc(me.email) + '</span><button id="out">Sign out</button></div>' +
-      '<nav class="tabs" id="tabs">' + [['follow', 'Follow-ups'], ['leads', 'Leads'], ['partners', 'Partners'], ['dash', 'Dashboard'], ['settings', 'Settings']].map(function (t) {
+      '<nav class="tabs" id="tabs">' + [['follow', 'Follow-ups'], ['leads', 'Leads'], ['partners', 'Partners'], ['dash', 'Dashboard'], ['money', 'Money'], ['settings', 'Settings']].map(function (t) {
         return '<button data-tab="' + t[0] + '">' + t[1] + '<span class="n" id="n-' + t[0] + '" hidden></span></button>';
       }).join('') + '</nav><main id="main"></main>';
     document.getElementById('out').onclick = async function () { await sb.auth.signOut(); location.reload(); };
@@ -84,7 +84,7 @@
   function render() {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
     var m = document.getElementById('main'); m.innerHTML = '<div class="empty">Loading…</div>';
-    ({ dash: dash, leads: leads, partners: partners, follow: follow, settings: settings })[tab](m).catch(fail);
+    ({ dash: dash, leads: leads, partners: partners, follow: follow, money: money, settings: settings })[tab](m).catch(fail);
   }
   async function loadPartners() { partnersCache = await q(sb.from('partners').select('id,code,owner_name,business_name,phone,city,base_area,vehicle_types,wallet_balance,status,trips_completed,rating_sum,rating_count').order('created_at', { ascending: false })); return partnersCache; }
 
@@ -326,6 +326,54 @@
       F.forEach(function (f) { up[f[0]] = +fd.get(f[0]); });
       try { await q(sb.from('app_settings').update(up).eq('id', 1)); feePerKm = up.partner_fee_per_km; toast('Saved'); } catch (err) { fail(err); }
     };
+  }
+
+  // ---------- money: advances, refunds, payouts, estimate (app phase 4a/4b) ----------
+  // Every amount here comes from database functions; this page only asks for the admin's decision.
+  async function money(m) {
+    var s = await q(sb.from('app_settings').select('*').eq('id', 1).single());
+    var pend = await q(sb.rpc('admin_advances', { p_status: 'refund_pending' }));
+    var going = await q(sb.rpc('admin_advances', { p_status: 'refunding' }));
+    var cred = await q(sb.rpc('admin_partner_credits'));
+    var A = [['advance_pct', 'Advance (% of the agreed fare)'], ['advance_min', 'Smallest advance (₹)'], ['advance_max', 'Largest advance (₹)'], ['advance_free_cancel_hours', 'Free cancellation until (hours before the trip)'], ['strike_limit', 'Strikes that pause new trips'], ['strike_window_days', 'Strikes counted over (days)']];
+    var E = [['est_min_partners', 'Partners with rates needed for a partner-based estimate'], ['default_rate_5', 'Standard ₹/km 5-seater'], ['default_rate_7', 'Standard ₹/km 7-seater'], ['default_rate_tempo', 'Standard ₹/km tempo'], ['default_min_km_day', 'Standard minimum km per day'], ['default_driver_allowance', 'Standard driver allowance ₹/day']];
+    var form = function (id, F) { return '<form id="' + id + '">' + F.map(function (f) { return '<label class="f">' + f[1] + '</label><input name="' + f[0] + '" type="number" step="any" value="' + esc(s[f[0]]) + '">'; }).join('') + '<button class="btn p" style="margin-top:12px">Save</button></form>'; };
+    m.innerHTML =
+      '<div class="card"><h3 style="margin-top:0">Booking advance</h3><p class="small">Status: <b>' + (s.advance_enabled ? 'ON: customers pay the advance to confirm' : 'OFF: customers confirm without paying') + '</b></p>' +
+      '<button class="btn ' + (s.advance_enabled ? '' : 'p') + '" id="advtog">' + (s.advance_enabled ? 'Switch the advance OFF' : 'Switch the advance ON') + '</button>' +
+      '<p class="muted small">Switch it on only after one small real payment and refund have worked end to end.</p>' + form('af', A) + '</div>' +
+      '<div class="card" style="padding:0;overflow-x:auto"><h3 style="margin:12px">Refunds to send (' + pend.length + ')</h3><table><tr><th>Trip</th><th>Partner</th><th>Amount</th><th>Why</th><th>Paid</th><th></th></tr>' +
+        (pend.length ? pend.map(function (a) { return '<tr><td>' + esc(a.code) + '</td><td>' + esc(a.partner) + '</td><td>' + rs(a.amount) + '</td><td class="small">' + esc(a.note) + '</td><td class="small">' + dt(a.paid_at) + '</td><td><button class="btn sm p" data-refund="' + esc(a.id) + '" data-amt="' + esc(a.amount) + '" data-code="' + esc(a.code) + '">Send refund</button></td></tr>'; }).join('') : '<tr><td colspan="6" class="muted">Nothing to refund.</td></tr>') +
+        '</table>' + (going.length ? '<p class="small muted" style="margin:12px">Being refunded by Razorpay: ' + going.map(function (a) { return esc(a.code) + ' ' + rs(a.amount); }).join(', ') + '</p>' : '') + '</div>' +
+      '<div class="card" style="padding:0;overflow-x:auto"><h3 style="margin:12px">Partner credit to pay out (Monday)</h3><table><tr><th>Partner</th><th>Credit</th><th></th></tr>' +
+        (cred.length ? cred.map(function (c) { return '<tr><td>' + esc(c.name) + ' (' + esc(c.code) + ')</td><td>' + rs(c.credit) + '</td><td><button class="btn sm" data-payout="' + esc(c.partner_id) + '" data-credit="' + esc(c.credit) + '" data-name="' + esc(c.name) + '">Record payout</button></td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">No partner credit.</td></tr>') +
+        '</table></div>' +
+      '<div class="card"><h3 style="margin-top:0">Fare estimate on the trip form</h3>' + form('ef', E) + '</div>';
+    document.getElementById('advtog').onclick = async function () {
+      var on = !s.advance_enabled;
+      if (!confirm(on ? 'Switch the booking advance ON? Customers will have to pay it to confirm trips.' : 'Switch the booking advance OFF?')) return;
+      try { await q(sb.rpc('admin_update_advance_settings', { p: { advance_enabled: on } })); toast(on ? 'Advance is ON' : 'Advance is OFF'); money(m).catch(fail); } catch (err) { fail(err); }
+    };
+    var save = function (id, F, fn) { document.getElementById(id).onsubmit = async function (e) {
+      e.preventDefault(); var fd = new FormData(e.target), p = {}; F.forEach(function (f) { p[f[0]] = String(fd.get(f[0])); });
+      try { await q(sb.rpc(fn, { p: p })); toast('Saved'); money(m).catch(fail); } catch (err) { fail(err); }
+    }; };
+    save('af', A, 'admin_update_advance_settings'); save('ef', E, 'admin_update_quote_settings');
+    m.querySelectorAll('[data-refund]').forEach(function (b) { b.onclick = async function () {
+      if (!confirm('Send a full refund of ' + rs(b.dataset.amt) + ' for trip ' + b.dataset.code + ' through Razorpay? This cannot be undone.')) return;
+      b.disabled = true;
+      try {
+        var r = await sb.functions.invoke('advance-refund', { body: { advance_id: b.dataset.refund } });
+        var body = r.data || (r.error && r.error.context && await r.error.context.json().catch(function () { return null; }));
+        if (!body || !body.ok) throw new Error((body && body.error) || 'Refund failed');
+        toast('Refund started (' + body.status + ')'); money(m).catch(fail);
+      } catch (err) { b.disabled = false; fail(err); }
+    }; });
+    m.querySelectorAll('[data-payout]').forEach(function (b) { b.onclick = async function () {
+      var amt = prompt('Amount paid to ' + b.dataset.name + ' (credit ' + rs(b.dataset.credit) + ')', b.dataset.credit); if (!amt) return;
+      var ref = prompt('Bank / UPI reference of the payment'); if (!ref) return;
+      try { await q(sb.rpc('admin_record_payout', { p_partner: b.dataset.payout, p_amount: Number(amt), p_reference: ref, p_note: '' })); toast('Payout recorded'); money(m).catch(fail); } catch (err) { fail(err); }
+    }; });
   }
 
   boot();
