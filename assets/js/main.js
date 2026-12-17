@@ -82,18 +82,29 @@
     if (document.referrer && !document.referrer.includes(location.host)) stored.referrer = stored.referrer || document.referrer.slice(0, 200);
     return stored;
   })();
+  // Returns a promise: { ok: true, code } when the request is stored, { ok: false, message } when it is not.
   const saveLead = (data) => {
     const body = JSON.stringify({ p: Object.assign({ source_page: location.pathname, utm }, data) });
     try {
-      fetch(`${CFG.supabaseUrl}/rest/v1/rpc/submit_lead`, {
+      return fetch(`${CFG.supabaseUrl}/rest/v1/rpc/submit_lead`, {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', apikey: CFG.supabaseKey, Authorization: `Bearer ${CFG.supabaseKey}` },
         body,
-      }).then((r) => { if (r.ok) track('lead_saved', { form: data.source_form || 'form' }); }).catch(() => {});
-    } catch (_e) { /* never block the WhatsApp hand-off */ }
+      }).then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j && j.ok) { track('lead_saved', { form: data.source_form || 'form' }); return { ok: true, code: j.code || data.code }; }
+        return { ok: false, message: (j && j.message) || '' };
+      }).catch(() => ({ ok: false, message: '' }));
+    } catch (_e) { return Promise.resolve({ ok: false, message: '' }); } /* never block the WhatsApp hand-off */
   };
   const digits10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+  // same rule as the server (submit_lead): an Indian mobile number, optionally with +91 or 0 in front
+  const validMobile = (v) => {
+    const d = String(v || '').replace(/\D/g, '');
+    const core = d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d;
+    return /^[6-9]\d{9}$/.test(core);
+  };
 
   // ─── Sticky header shadow ───
   const header = document.querySelector('header');
@@ -207,9 +218,42 @@
         updateFare();
       });
 
+    // The button both saves the enquiry (with a reference) and opens WhatsApp; say so, so nobody skips it.
+    const qbPhone = qbForm.querySelector('#qb-phone');
+    const qbButton = qbForm.querySelector('.qb-submit');
+    if (qbPhone) {
+      qbPhone.setAttribute('inputmode', 'tel');
+      qbPhone.setAttribute('maxlength', '16');
+      const checkPhone = () => qbPhone.setCustomValidity(
+        !qbPhone.value || validMobile(qbPhone.value) ? '' : 'Please enter a valid 10-digit mobile number.');
+      qbPhone.addEventListener('input', checkPhone);
+      checkPhone();
+    }
+    let qbStatus = null;
+    if (qbButton) {
+      const how = document.createElement('p');
+      how.className = 'qb-how';
+      how.innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/img/icons.svg#check"/></svg><span>Your enquiry is <strong>saved with a reference number</strong>, then WhatsApp opens for a faster reply. No WhatsApp? We will call you.</span>';
+      qbButton.insertAdjacentElement('afterend', how);
+      qbStatus = document.createElement('div');
+      qbStatus.className = 'qb-status';
+      qbStatus.setAttribute('role', 'status');
+      qbStatus.setAttribute('aria-live', 'polite');
+      qbStatus.hidden = true;
+      how.insertAdjacentElement('afterend', qbStatus);
+    }
+    const showStatus = (kind, html) => {
+      if (!qbStatus) return;
+      qbStatus.className = `qb-status ${kind}`;
+      qbStatus.innerHTML = html;
+      qbStatus.hidden = false;
+    };
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
     qbForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const value = (selector) => qbForm.querySelector(selector)?.value || '';
+      if (qbPhone && !validMobile(qbPhone.value)) { qbPhone.reportValidity(); return; }
       const code = newLeadCode();
       const lines = [
         "Hi Baste Travels, I'd like to book a cab.",
@@ -236,7 +280,10 @@
         lines.push('Tolls and parking are excluded and charged separately as actuals.');
       }
 
-      saveLead({
+      const waUrl = `https://wa.me/917507958364?text=${encodeURIComponent(lines.join('\n'))}`;
+      if (qbButton) { qbButton.disabled = true; window.setTimeout(() => { qbButton.disabled = false; }, 4000); }
+      showStatus('pending', 'Saving your enquiry…');
+      const saved = saveLead({
         code,
         source_form: 'quick_book',
         name: value('#qb-name'),
@@ -249,7 +296,16 @@
         distance_km: distanceInput ? distanceInput.value : '',
         est_fare: estimate ? String(estimate.amount) : '',
       });
-      window.open(`https://wa.me/917507958364?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+      // WhatsApp opens straight away (inside the tap, so no pop-up blocker); the page shows the saved result.
+      window.open(waUrl, '_blank');
+      const again = `<a href="${waUrl}" target="_blank" rel="noopener">Open WhatsApp again</a> · <a href="tel:+917507958364">Call +91 75079 58364</a>`;
+      saved.then((r) => {
+        if (r.ok) {
+          showStatus('ok', `<strong>Enquiry received · Ref ${esc(r.code)}</strong><span>We will reply within minutes on WhatsApp or call you on ${esc(digits10(value('#qb-phone')))}. Press <b>Send</b> in WhatsApp for a faster reply.</span><span class="qb-links">${again}</span>`);
+        } else {
+          showStatus('error', `<strong>We could not save your enquiry online.</strong><span>${esc(r.message || 'Please send the WhatsApp message or call us, and we will book it for you.')}</span><span class="qb-links">${again}</span>`);
+        }
+      });
     });
   }
 
