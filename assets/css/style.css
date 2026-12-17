@@ -1605,3 +1605,17 @@ p, li { text-wrap: pretty; }
   .app-lead { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .app-dot { animation: none; } }
+
+/* Quote form: "saves + opens WhatsApp" explanation and the result panel */
+.qb-how { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--primary-softer); border: 1px solid var(--primary-soft); color: var(--text-muted); font-size: 12.5px; line-height: 1.5; text-align: left; }
+.qb-how .ic { width: 16px; height: 16px; margin-top: 2px; color: var(--green); flex: none; }
+.qb-how strong { color: var(--text); }
+.qb-status { margin-top: 10px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.qb-status[hidden] { display: none; }
+.qb-status.pending { background: var(--bg-alt); color: var(--text-muted); }
+.qb-status.ok { background: var(--green-soft); border: 1px solid #b7e4c7; color: #0c3d23; }
+.qb-status.ok strong { color: var(--green-dark); }
+.qb-status.error { background: var(--red-soft); border: 1px solid #fecaca; color: #7f1d1d; }
+.qb-status .qb-links a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.qb-submit:disabled { opacity: .7; cursor: wait; }
+@media (min-width: 981px) { .qb-how { font-size: 12px; } }
